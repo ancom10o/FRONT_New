@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BriefcaseBusiness, CalendarClock, ChevronDown, ChevronRight, Edit2, Eye, FileText, LoaderCircle, Plus, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { departmentApi } from '../../services/api/department.api';
 import { userApi } from '../../services/api/user.api';
 import { projectApi } from '../../services/api/project.api';
 import { taskApi } from '../../services/api/task.api';
 import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
-import { employeeProfileApi, EmployeeProfile } from '../../services/api/employee-profile.api';
+import { employeeProfileApi, EmployeeProfile, CvExtraction } from '../../services/api/employee-profile.api';
 import { Department, User } from '../../types';
 import { useAuthStore } from '../../store/auth.store';
 import { useFilterStore } from '../../store/filter.store';
@@ -113,6 +113,10 @@ export const MembersWorkload: React.FC = () => {
   const [profileDraft, setProfileDraft] = useState({ phone: '', dateOfBirth: '', gender: '', address: '', cccd: '', skills: '[]', educations: '[]', certifications: '[]', languages: '[]', notes: '{}' });
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
+  const [cvBusy, setCvBusy] = useState(false);
+  const [cvError, setCvError] = useState('');
+  const [cvIdentity, setCvIdentity] = useState<CvExtraction | null>(null);
+  const cvInputRef = useRef<HTMLInputElement>(null);
   const [staffError, setStaffError] = useState('');
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [performance, setPerformance] = useState<Record<string, EmployeePerformance>>({});
@@ -191,9 +195,14 @@ export const MembersWorkload: React.FC = () => {
   useEffect(() => {
     if (!selectedUser) {
       setSelectedEmployeeProfile(null);
+      setCvIdentity(null);
+      setCvError('');
       return;
     }
     let active = true;
+    setCvIdentity(null);
+    setCvError('');
+    setIsProfileEditing(false);
     setSelectedEmployeeProfile(null);
     employeeProfileApi.getByUserId(selectedUser.id)
       .then((profile) => { if (active) { setSelectedEmployeeProfile(profile); setIsProfileEditing(false); setProfileDraft({ phone: profile.profile?.phone || '', dateOfBirth: profile.profile?.dateOfBirth || '', gender: profile.profile?.gender || '', address: profile.profile?.address || '', cccd: profile.profile?.cccd || '', skills: JSON.stringify(profile.profile?.skills || [], null, 2), educations: JSON.stringify(profile.profile?.educations || [], null, 2), certifications: JSON.stringify(profile.profile?.certifications || [], null, 2), languages: JSON.stringify(profile.profile?.languages || [], null, 2), notes: JSON.stringify(profile.profile?.notes || {}, null, 2) }); } })
@@ -206,15 +215,60 @@ export const MembersWorkload: React.FC = () => {
     try {
       setProfileSaving(true); setProfileError('');
       const parseJson = (value: string, fallback: unknown) => { try { return JSON.parse(value); } catch { return fallback; } };
-      const updated = await employeeProfileApi.updateByUserId(selectedUser.id, { phone: profileDraft.phone || null, dateOfBirth: profileDraft.dateOfBirth || null, gender: profileDraft.gender || null, address: profileDraft.address || null, cccd: profileDraft.cccd || null, skills: parseJson(profileDraft.skills, []), educations: parseJson(profileDraft.educations, []), certifications: parseJson(profileDraft.certifications, []), languages: parseJson(profileDraft.languages, []), notes: parseJson(profileDraft.notes, {}) });
-      setSelectedEmployeeProfile(updated); setIsProfileEditing(false);
+      const updated = await employeeProfileApi.updateByUserId(selectedUser.id, { avatarUrl: selectedEmployeeProfile?.profile?.avatarUrl || null, phone: profileDraft.phone || null, dateOfBirth: profileDraft.dateOfBirth || null, gender: profileDraft.gender || null, address: profileDraft.address || null, cccd: profileDraft.cccd || null, departmentBusiness: selectedEmployeeProfile?.profile?.departmentBusiness || null, skills: parseJson(profileDraft.skills, []), educations: parseJson(profileDraft.educations, []), certifications: parseJson(profileDraft.certifications, []), languages: parseJson(profileDraft.languages, []), notes: parseJson(profileDraft.notes, {}) });
+      setSelectedEmployeeProfile(updated); setIsProfileEditing(false); setCvIdentity(null);
     } catch (error) { setProfileError(error instanceof Error ? error.message : 'Không thể lưu hồ sơ.'); } finally { setProfileSaving(false); }
+  };
+
+  const importCvToDraft = async (file?: File) => {
+    if (!file) return;
+    setCvBusy(true); setCvError(''); setProfileError(''); setCvIdentity(null);
+    try {
+      const result = await employeeProfileApi.extractCv(file);
+      const existingNotes = (() => { try { return JSON.parse(profileDraft.notes) || {}; } catch { return {}; } })();
+      const compact = (value: unknown) => value == null ? '' : String(value);
+      setProfileDraft((current) => ({
+        ...current,
+        phone: compact(result.phone) || current.phone,
+        dateOfBirth: compact(result.dateOfBirth) || current.dateOfBirth,
+        gender: compact(result.gender) || current.gender,
+        address: compact(result.address) || current.address,
+        cccd: compact(result.cccd) || current.cccd,
+        skills: result.skills?.length ? JSON.stringify(result.skills, null, 2) : current.skills,
+        educations: result.educations?.length ? JSON.stringify(result.educations, null, 2) : current.educations,
+        certifications: result.certifications?.length ? JSON.stringify(result.certifications, null, 2) : current.certifications,
+        languages: result.languages?.length ? JSON.stringify(result.languages, null, 2) : current.languages,
+        notes: JSON.stringify({
+          ...existingNotes,
+          ...(result.professionalSummary ? { professionalSummary: result.professionalSummary } : {}),
+          ...(result.experienceYears != null ? { experienceYears: result.experienceYears } : {}),
+          ...(result.workExperience?.length ? { workExperience: result.workExperience } : {}),
+          ...(result.projects?.length ? { cvProjects: result.projects } : {}),
+          ...(result.notes || {}),
+        }, null, 2),
+      }));
+      setCvIdentity(result);
+      setIsProfileEditing(true);
+    } catch (error) {
+      setCvError(error instanceof Error ? error.message : 'Không thể số hóa CV.');
+    } finally {
+      setCvBusy(false);
+      if (cvInputRef.current) cvInputRef.current.value = '';
+    }
   };
 
   const draftArray = (field: 'skills' | 'educations' | 'certifications' | 'languages'): Array<Record<string, string>> => {
     try { const value = JSON.parse(profileDraft[field]); return Array.isArray(value) ? value : []; } catch { return []; }
   };
   const updateDraftArray = (field: 'skills' | 'educations' | 'certifications' | 'languages', items: Array<Record<string, string>>) => setProfileDraft((current) => ({ ...current, [field]: JSON.stringify(items) }));
+  const readProfileNotes = (): Record<string, unknown> => { try { const value = JSON.parse(profileDraft.notes); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } };
+  const updateProfileNote = (key: string, value: unknown) => setProfileDraft((current) => { let notes: Record<string, unknown> = {}; try { notes = JSON.parse(current.notes) || {}; } catch {} return { ...current, notes: JSON.stringify({ ...notes, [key]: value }) }; });
+  const noteRecords = (key: string): Array<Record<string, unknown>> => { const value = readProfileNotes()[key]; return Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item)) : []; };
+  const updateNoteRecord = (key: string, index: number, field: string, value: string) => { const items = noteRecords(key); updateProfileNote(key, items.map((item, row) => row === index ? { ...item, [field]: value } : item)); };
+  const renderNoteRecords = (key: string, label: string, fields: string[]) => {
+    const items = noteRecords(key);
+    return <div className="rounded-xl border border-slate-200 bg-white p-3"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-700">{label}</span><button type="button" onClick={() => updateProfileNote(key, [...items, {}])} className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-600">+ Thêm</button></div>{items.length === 0 && <p className="mt-2 text-[10px] text-slate-400">CV không có dữ liệu mục này.</p>}<div className="mt-2 space-y-2">{items.map((item, index) => <div key={index} className="rounded-lg bg-slate-50 p-2"><div className="grid gap-2 sm:grid-cols-2">{fields.map((field) => <label key={field} className="text-[10px] text-slate-500">{formatJsonKey(field)}{field === 'description' ? <textarea value={String(item[field] ?? '')} onChange={(event) => updateNoteRecord(key, index, field, event.target.value)} className="mt-1 min-h-16 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px]" /> : <input value={String(item[field] ?? '')} onChange={(event) => updateNoteRecord(key, index, field, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px]" />}</label>)}</div><button type="button" onClick={() => updateProfileNote(key, items.filter((_, row) => row !== index))} className="mt-2 text-[10px] font-semibold text-red-500">Xóa mục này</button></div>)}</div></div>;
+  };
 
   const openCreate = () => {
     setEditingUser(null);
@@ -501,8 +555,12 @@ export const MembersWorkload: React.FC = () => {
                     <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-2xl font-bold text-blue-700 shadow-sm">{(selectedUser.full_name || selectedUser.name || '?').charAt(0)}</div>
                     <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{department?.name || 'Chưa phân phòng ban'} · {String(selectedUser.system_role || selectedUser.role).replace(/_/g, ' ')}</p></div>
                   </div>
-                  <div className="mb-4 flex items-center justify-between"><p className="text-[10px] text-slate-400">Thông tin hồ sơ lấy từ employee-profiles</p><button type="button" onClick={() => setIsProfileEditing((value) => !value)} className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-semibold text-white">{isProfileEditing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}</button></div>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] text-slate-400">Thông tin hồ sơ lấy từ employee-profiles</p><div className="flex gap-2">{canReviewProfiles && <><input ref={cvInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(event) => void importCvToDraft(event.target.files?.[0])} /><button type="button" disabled={cvBusy} onClick={() => cvInputRef.current?.click()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-700 disabled:opacity-50">{cvBusy ? 'Đang số hóa CV…' : 'Số hóa từ CV'}</button></>}<button type="button" onClick={() => setIsProfileEditing((value) => !value)} className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-semibold text-white">{isProfileEditing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}</button></div></div>
+                  {canReviewProfiles && <p className="-mt-2 mb-3 text-[10px] text-slate-400">Tối đa 20 lượt số hóa mỗi ngày; lượt bắt đầu xử lý vẫn được tính nếu Gemini quá tải hoặc hết thời gian chờ.</p>}
+                  {cvError && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{cvError}</p>}
+                  {isProfileEditing && cvIdentity && <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"><p className="font-semibold">Dữ liệu từ CV đang ở dạng bản nháp. Kiểm tra các trường bên dưới rồi bấm “Lưu hồ sơ”.</p><p className="mt-1">Tên trên CV: {cvIdentity.extractedName || 'Không nhận diện được'} · Email trên CV: {cvIdentity.extractedEmail || 'Không nhận diện được'}</p><p className="mt-1">Tài khoản đang cập nhật: {selectedUser.full_name || selectedUser.name} · {selectedUser.email}. Tên và email đăng nhập không bị thay đổi.</p><details className="mt-2"><summary className="cursor-pointer font-semibold">Xem toàn bộ kết quả nhận diện</summary><pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-white/70 p-2 text-[10px]">{JSON.stringify(cvIdentity, null, 2)}</pre></details></div>}
                   {isProfileEditing && <div className="mb-4 rounded-2xl border border-blue-100 bg-blue-50/40 p-4"><div className="grid gap-3 sm:grid-cols-2"><label className="text-[11px] text-slate-600">Số điện thoại<input value={profileDraft.phone} onChange={(event) => setProfileDraft({ ...profileDraft, phone: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" /></label><label className="text-[11px] text-slate-600">Ngày sinh<input type="date" value={profileDraft.dateOfBirth} onChange={(event) => setProfileDraft({ ...profileDraft, dateOfBirth: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" /></label><label className="text-[11px] text-slate-600">Giới tính<input value={profileDraft.gender} onChange={(event) => setProfileDraft({ ...profileDraft, gender: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" /></label><label className="text-[11px] text-slate-600">CCCD/CMND<input maxLength={12} value={profileDraft.cccd} onChange={(event) => setProfileDraft({ ...profileDraft, cccd: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" /></label><label className="text-[11px] text-slate-600 sm:col-span-2">Địa chỉ<input value={profileDraft.address} onChange={(event) => setProfileDraft({ ...profileDraft, address: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" /></label><div className="sm:col-span-2 space-y-3">{(['skills', 'educations', 'certifications', 'languages'] as const).map((field) => { const items = draftArray(field); const labels: Record<string, string> = { skills: 'Kỹ năng', educations: 'Học vấn', certifications: 'Chứng chỉ', languages: 'Ngoại ngữ' }; const keys: Record<string, string[]> = { skills: ['name', 'level'], educations: ['school', 'major', 'degree', 'startYear', 'endYear'], certifications: ['name', 'issuer', 'issuedDate', 'expirationDate'], languages: ['name', 'level'] }; return <div key={field} className="rounded-xl border border-slate-200 bg-white p-3"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-700">{labels[field]}</span><button type="button" onClick={() => updateDraftArray(field, [...items, {}])} className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-600">+ Thêm</button></div><div className="mt-2 space-y-2">{items.map((item, index) => <div key={index} className="rounded-lg bg-slate-50 p-2"><div className="grid gap-2 sm:grid-cols-2">{keys[field].map((key) => <input key={key} placeholder={formatJsonKey(key)} value={item[key] || ''} onChange={(event) => updateDraftArray(field, items.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: event.target.value } : row))} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px]" />)}</div><button type="button" onClick={() => updateDraftArray(field, items.filter((_, rowIndex) => rowIndex !== index))} className="mt-2 text-[10px] font-semibold text-red-500">Xóa mục này</button></div>)}</div></div>; })}<div className="rounded-xl border border-slate-200 bg-white p-3"><span className="text-xs font-semibold text-slate-700">Thông tin bổ sung</span><div className="mt-2 grid gap-2 sm:grid-cols-2">{['hobbies', 'careerObjective', 'additionalInfo'].map((key) => { let notes: Record<string, unknown> = {}; try { notes = JSON.parse(profileDraft.notes) || {}; } catch {} return <label key={key} className="text-[10px] text-slate-500">{formatJsonKey(key)}<input value={String(notes[key] || '')} onChange={(event) => setProfileDraft({ ...profileDraft, notes: JSON.stringify({ ...notes, [key]: event.target.value }) })} className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-2 text-[11px]" /></label>; })}</div></div></div></div>{profileError && <p className="mt-2 text-xs text-red-600">{profileError}</p>}<div className="mt-3 flex justify-end"><button type="button" disabled={profileSaving} onClick={() => void saveEmployeeProfile()} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{profileSaving ? 'Đang lưu...' : 'Lưu hồ sơ'}</button></div></div>}
+                  {isProfileEditing && <div className="mb-4 grid gap-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-4"><div className="rounded-xl border border-slate-200 bg-white p-3"><h5 className="text-xs font-semibold text-slate-700">Tóm tắt nghề nghiệp & kinh nghiệm</h5><label className="mt-2 block text-[10px] text-slate-500">Tóm tắt nghề nghiệp<textarea value={String(readProfileNotes().professionalSummary || '')} onChange={(event) => updateProfileNote('professionalSummary', event.target.value)} className="mt-1 min-h-20 w-full rounded-lg border border-slate-200 px-2.5 py-2 text-[11px]" /></label><label className="mt-2 block max-w-xs text-[10px] text-slate-500">Số năm kinh nghiệm<input type="number" min="0" value={String(readProfileNotes().experienceYears ?? '')} onChange={(event) => updateProfileNote('experienceYears', event.target.value === '' ? '' : Number(event.target.value))} className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-2 text-[11px]" /></label></div>{renderNoteRecords('workExperience', 'Quá trình làm việc', ['company', 'position', 'startDate', 'endDate', 'description'])}{renderNoteRecords('cvProjects', 'Dự án đã thực hiện', ['title', 'technologies', 'url', 'description'])}</div>}
                   {!isProfileEditing && <>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {info.map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-100 bg-white p-3"><div className="text-[10px] text-slate-400">{label}</div><div className={`mt-1 break-words text-xs font-semibold ${value === 'Chờ API' ? 'text-amber-700' : 'text-slate-700'}`}>{value}</div></div>)}

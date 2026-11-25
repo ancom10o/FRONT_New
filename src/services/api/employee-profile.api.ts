@@ -27,6 +27,25 @@ export interface EmployeeProfile {
   } | null;
 }
 
+export interface CvExtraction {
+  extractedName?: string | null;
+  extractedEmail?: string | null;
+  phone?: string | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  address?: string | null;
+  cccd?: string | null;
+  skills?: unknown[];
+  educations?: unknown[];
+  certifications?: unknown[];
+  languages?: unknown[];
+  professionalSummary?: string | null;
+  experienceYears?: number | null;
+  workExperience?: unknown[];
+  projects?: unknown[];
+  notes?: Record<string, unknown>;
+}
+
 export const employeeProfileApi = {
   getByUserId: async (userId: number | string): Promise<EmployeeProfile> => {
     const response = await apiClient.get<ApiResponse<EmployeeProfile>>(`/employee-profiles/${userId}`);
@@ -34,6 +53,15 @@ export const employeeProfileApi = {
   },
   updateByUserId: async (userId: number | string, payload: Record<string, unknown>): Promise<EmployeeProfile> => {
     const response = await apiClient.put<ApiResponse<EmployeeProfile>>(`/employee-profiles/${userId}`, payload);
+    return unwrapResponse(response.data);
+  },
+  extractCv: async (file: File): Promise<CvExtraction> => {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await apiClient.post<ApiResponse<CvExtraction>>('/ai/cv-extract', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 150000,
+    });
     return unwrapResponse(response.data);
   },
 };
