@@ -16,6 +16,7 @@ export interface EmployeeProfile {
     gender?: string;
     address?: string;
     cccd?: string;
+    departmentBusiness?: string;
     skills?: unknown[];
     educations?: unknown[];
     certifications?: unknown[];

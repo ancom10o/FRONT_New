@@ -9,7 +9,8 @@ type DepartmentForm = { name: string; description: string };
 const emptyForm: DepartmentForm = { name: '', description: '' };
 
 export const DepartmentManagement: React.FC = () => {
-  const { isAdmin } = useAuthStore();
+  const { isAdmin, currentUser } = useAuthStore();
+  const canManageDepartments = isAdmin() || currentUser.role === 'HR';
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState('');
@@ -179,7 +180,7 @@ export const DepartmentManagement: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-sm font-bold text-slate-800">Phòng ban</h2><p className="text-xs text-slate-400 mt-1">Cơ cấu tổ chức và nhân sự theo phòng ban</p></div>
-          {isAdmin() && <button onClick={openCreate} className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"><Plus className="w-4 h-4" />Thêm phòng ban</button>}
+          {canManageDepartments && <button onClick={openCreate} className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"><Plus className="w-4 h-4" />Thêm phòng ban</button>}
         </div>
         <label className="relative mt-4 block max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm phòng ban..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400" /></label>
       </div>
@@ -200,7 +201,7 @@ export const DepartmentManagement: React.FC = () => {
                   <th className="px-4 py-3 font-semibold">Trưởng phòng</th>
                   <th className="px-4 py-3 text-center font-semibold">Số nhân viên</th>
                   <th className="px-4 py-3 font-semibold">Tình trạng nhân sự</th>
-                  {isAdmin() && <th className="px-5 py-3 text-right font-semibold">Thao tác</th>}
+                  {canManageDepartments && <th className="px-5 py-3 text-right font-semibold">Thao tác</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -212,7 +213,7 @@ export const DepartmentManagement: React.FC = () => {
                       <td className="px-4 py-3.5 text-slate-600">{managerNames(department.id)}</td>
                       <td className="px-4 py-3.5 text-center font-semibold text-slate-700">{count}</td>
                       <td className="px-4 py-3.5"><span className={`rounded-full px-2 py-1 text-[10px] font-medium ${count ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{count ? 'Có nhân sự' : 'Chưa có nhân sự'}</span></td>
-                      {isAdmin() && (
+                      {canManageDepartments && (
                         <td className="px-5 py-3.5" onClick={(event) => event.stopPropagation()}>
                           <div className="flex justify-end gap-1">
                             <button title="Sửa phòng ban" onClick={() => openEdit(department)} className="rounded-lg p-1.5 hover:bg-blue-50"><Edit2 className="h-3.5 w-3.5 text-blue-600" /></button>
@@ -223,7 +224,7 @@ export const DepartmentManagement: React.FC = () => {
                     </tr>
                   );
                 })}
-                {!filteredDepartments.length && <tr><td colSpan={isAdmin() ? 5 : 4} className="px-5 py-14 text-center text-slate-400"><Building2 className="mx-auto mb-2 h-7 w-7" />Không tìm thấy phòng ban.</td></tr>}
+                {!filteredDepartments.length && <tr><td colSpan={canManageDepartments ? 5 : 4} className="px-5 py-14 text-center text-slate-400"><Building2 className="mx-auto mb-2 h-7 w-7" />Không tìm thấy phòng ban.</td></tr>}
               </tbody>
             </table>
           </div>

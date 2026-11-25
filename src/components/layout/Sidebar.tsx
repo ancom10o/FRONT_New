@@ -1,13 +1,13 @@
 import React from 'react';
 import { BriefcaseBusiness, ChevronLeft, ChevronRight, MessageSquareText, UsersRound } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
-import { adminMessageNavigation, adminPeopleNavigation, adminProjectNavigation, employeeNavigation, managerNavigation } from '../../config/navigation';
+import { adminMessageNavigation, adminPeopleNavigation, adminProjectNavigation, employeeNavigation, hrNavigation, managerNavigation } from '../../config/navigation';
 
 export const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ collapsed, onToggle }) => {
   const { adminArea, setAdminArea, activeTab, setActiveTab, currentUser } = useAuthStore();
   const items = currentUser.role === 'ADMIN'
     ? adminArea === 'PROJECTS' ? adminProjectNavigation : adminArea === 'PEOPLE' ? adminPeopleNavigation : adminMessageNavigation
-    : currentUser.role === 'MANAGER' ? managerNavigation : employeeNavigation;
+    : currentUser.role === 'HR' ? hrNavigation : currentUser.role === 'MANAGER' ? managerNavigation : employeeNavigation;
   return <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r border-slate-200 bg-white text-slate-800 shadow-[4px_0_24px_rgba(15,23,42,.04)] transition-all lg:flex lg:flex-col ${collapsed ? 'w-[76px]' : 'w-[272px]'}`}>
     <div className="flex h-20 items-center gap-3 border-b border-slate-100 px-5"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 font-black text-white shadow-lg shadow-blue-200">W</div>{!collapsed && <div className="min-w-0"><div className="truncate text-sm font-bold text-slate-900">WorkSphere</div><div className="text-[11px] text-slate-400">Enterprise Workspace</div></div>}</div>
     {currentUser.role === 'ADMIN' && <div className="p-3">{!collapsed && <div className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Không gian quản trị</div>}<div className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${collapsed ? 'grid-cols-1' : 'grid-cols-3'}`}>

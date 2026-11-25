@@ -54,6 +54,7 @@ export interface MockTask {
   projectId: number;
   title: string;
   description: string;
+  workload?: 'LOW' | 'MEDIUM' | 'HIGH';
   priority: TaskPriority;
   status: TaskStatus;
   assigneeId: number | null;
@@ -579,6 +580,7 @@ const backendTask = (database: MockDatabase, task: MockTask) => ({
   projectName: database.projects.find((item) => item.id === task.projectId)?.name,
   title: task.title,
   description: task.description,
+  workload: task.workload ?? 'MEDIUM',
   priority: task.priority,
   status: task.status,
   assigneeId: task.assigneeId,
@@ -790,6 +792,8 @@ export const mockAxiosAdapter: AxiosAdapter = async (config) => {
     dependencyIds.forEach((dependencyId) => { const dependency = activeTask(database, dependencyId); if (dependency.projectId !== project.id) fail('Task phụ thuộc phải thuộc cùng dự án.'); });
     const id = next(database, 'tasks');
     const task: MockTask = { id, projectId: project.id, title: String(body.title || ''), description: String(body.description || ''), priority: String(body.priority || 'MEDIUM') as TaskPriority, status: 'TODO', assigneeId, plannedStartDate: String(body.startDate || '').slice(0, 10), deadline: String(body.deadline || '').slice(0, 10), createdBy: actor.id, deletedAt: null, createdAt: now(), updatedAt: now() };
+    if (body.workload !== undefined && !['LOW', 'MEDIUM', 'HIGH'].includes(String(body.workload))) fail('Khối lượng không hợp lệ.');
+    task.workload = (body.workload || 'MEDIUM') as MockTask['workload'];
     if (!task.plannedStartDate || !task.deadline || task.plannedStartDate > task.deadline) fail('Ngày bắt đầu và deadline không hợp lệ.');
     database.tasks.push(task);
     if (assigneeId) followerIds.add(assigneeId);
@@ -820,6 +824,10 @@ export const mockAxiosAdapter: AxiosAdapter = async (config) => {
     if (task.status === 'REVIEW') fail('Không được sửa Task đang chờ REVIEW.');
     if (body.title !== undefined) task.title = String(body.title).trim() || fail('Tên Task không được để trống.');
     if (body.description !== undefined) task.description = String(body.description || '');
+    if (body.workload !== undefined) {
+      if (!['LOW', 'MEDIUM', 'HIGH'].includes(String(body.workload))) fail('Khối lượng không hợp lệ.');
+      task.workload = body.workload as MockTask['workload'];
+    }
     if (body.priority !== undefined) task.priority = String(body.priority) as TaskPriority;
     if (body.assigneeId !== undefined) {
       const assigneeId = body.assigneeId ? Number(body.assigneeId) : null;

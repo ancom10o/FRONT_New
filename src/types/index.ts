@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+export type Role = 'ADMIN' | 'HR' | 'MANAGER' | 'EMPLOYEE';
 export type ProjectRole = 'MEMBER' | 'PROJECT_MANAGER';
 
 // ==========================================
@@ -36,6 +36,7 @@ export interface Department {
   id: number | string;
   name: string;
   description?: string;
+  workload?: 'LOW' | 'MEDIUM' | 'HIGH';
   manager_id?: number | string;
   managerName?: string;
   memberCount?: number;
@@ -94,6 +95,7 @@ export interface Task {
   departmentName?: string; // Alias
   title: string;
   description?: string;
+  workload?: 'LOW' | 'MEDIUM' | 'HIGH';
   priority: TaskPriority;
   status: TaskStatus;
   statusNote?: string;

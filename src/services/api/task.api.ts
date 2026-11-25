@@ -11,6 +11,7 @@ interface BackendTask {
   projectName?: string;
   title: string;
   description?: string;
+  workload?: 'LOW' | 'MEDIUM' | 'HIGH';
   priority?: string;
   status?: string;
   statusNote?: string;
@@ -59,6 +60,7 @@ const mapTask = (task: BackendTask): Task => {
     projectName: task.projectName,
     title: task.title,
     description: task.description || '',
+    workload: task.workload,
     priority,
     status,
     statusNote: task.statusNote,
@@ -101,6 +103,7 @@ const toBackendTask = (data: TaskUpdateData) => ({
   projectId: data.projectId ? Number(data.projectId) : undefined,
   title: data.title,
   description: data.description || undefined,
+  workload: data.workload,
   priority: data.priority,
   assigneeId: data.assigneeId ? Number(data.assigneeId) : undefined,
   startDate: data.startDate ? `${data.startDate}T00:00:00` : undefined,
@@ -111,6 +114,13 @@ const toBackendTask = (data: TaskUpdateData) => ({
 });
 
 export const taskApi = {
+  checkAssigneeCapacity: async (assigneeId: number, workload: NonNullable<TaskFormData['workload']>, excludeTaskId?: number | string): Promise<{ exceedsCapacity: boolean; message: string }> => {
+    const response = await apiClient.get<ApiResponse<{ exceedsCapacity: boolean; message: string }>>('/tasks/capacity-check', {
+      params: { assigneeId, workload, excludeTaskId },
+    });
+    return unwrapResponse(response.data);
+  },
+
   getTasks: async (params?: Partial<GlobalFilterParams>): Promise<Task[]> => {
     const requestedProjectId = params?.projectId && params.projectId !== 'ALL'
       ? Number(params.projectId)
@@ -182,7 +192,11 @@ export const taskApi = {
 
   updateTask: async (id: number | string, data: TaskUpdateData): Promise<Task> => {
     const response = await apiClient.put<ApiResponse<BackendTask>>(`/tasks/${id}`, toBackendTask(data));
-    return unwrapTask(response.data);
+    const updated = unwrapTask(response.data);
+    if (data.workload && updated.workload !== data.workload) {
+      throw new Error('Không thể cập nhật khối lượng: máy chủ chưa hỗ trợ hoặc chưa lưu trường này. Các thông tin khác có thể đã được lưu.');
+    }
+    return updated;
   },
 
   reassignTask: async (data: ReassignFormData): Promise<Task> => {
@@ -219,6 +233,7 @@ export const taskApi = {
       projectId: Number(task.projectId ?? task.project_id),
       title: task.title,
       description: task.description || undefined,
+      workload: task.workload,
       priority: task.priority,
       status,
       assigneeId: Number(task.assigneeId ?? task.assignee_id) || undefined,
@@ -252,6 +267,7 @@ export const taskApi = {
       projectId: Number(task.projectId ?? task.project_id),
       title: task.title,
       description: task.description || undefined,
+      workload: task.workload,
       priority: task.priority,
       assigneeId: Number(task.assigneeId ?? task.assignee_id) || undefined,
       startDate: `${startDate}T00:00:00`,

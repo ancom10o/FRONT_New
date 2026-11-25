@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BriefcaseBusiness, CalendarClock, Edit2, Eye, FileText, LoaderCircle, Plus, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { BriefcaseBusiness, CalendarClock, ChevronDown, ChevronRight, Edit2, Eye, FileText, LoaderCircle, Plus, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { departmentApi } from '../../services/api/department.api';
 import { userApi } from '../../services/api/user.api';
 import { projectApi } from '../../services/api/project.api';
+import { taskApi } from '../../services/api/task.api';
 import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
 import { employeeProfileApi, EmployeeProfile } from '../../services/api/employee-profile.api';
 import { Department, User } from '../../types';
@@ -11,17 +12,9 @@ import { useFilterStore } from '../../store/filter.store';
 import { PermissionManagement } from '../permissions/PermissionManagement';
 import { ProfileApprovalBoard } from './ProfileApprovalBoard';
 
-type LocalStaffProfile = {
-  dateOfBirth: string;
-  specialization: string;
-  education: string;
-  experienceYears: string;
-  skills: string;
-  phone: string;
-  address: string;
-};
-
 type EmployeeProject = ProjectMember & { projectName: string };
+type PerformanceTask = import('../../types').Task;
+type EmployeePerformance = { projects: ProjectMember[]; tasks: PerformanceTask[] };
 
 const formatProfileValue = (value: unknown): string => {
   if (value === null || value === undefined || value === '') return 'Chưa có dữ liệu';
@@ -54,24 +47,6 @@ const profileMatch = (profileText: string, query: string): string => {
   } catch { return ''; }
 };
 
-const getStoredProfiles = (): Record<string, LocalStaffProfile> => {
-  try { return JSON.parse(localStorage.getItem('staffProfiles') || '{}'); } catch { return {}; }
-};
-
-const saveLocalProfile = (userId: number | string, form: typeof emptyForm) => {
-  const profiles = getStoredProfiles();
-  profiles[String(userId)] = {
-    dateOfBirth: form.dateOfBirth,
-    specialization: form.specialization,
-    education: form.education,
-    experienceYears: form.experienceYears,
-    skills: form.skills,
-    phone: form.phone,
-    address: form.address,
-  };
-  localStorage.setItem('staffProfiles', JSON.stringify(profiles));
-};
-
 const emptyForm = {
   fullName: '',
   email: '',
@@ -88,10 +63,35 @@ const emptyForm = {
   address: '',
 };
 
+const persistEmployeeProfile = async (userId: number | string, form: typeof emptyForm) => {
+  const existing = await employeeProfileApi.getByUserId(userId).then((response) => response.profile || null).catch(() => null);
+  const skills = form.skills.trim()
+    ? form.skills.split(',').map((skill) => skill.trim()).filter(Boolean)
+    : existing?.skills || [];
+  const educations = form.education.trim() ? [{ degree: form.education.trim() }] : existing?.educations || [];
+  await employeeProfileApi.updateByUserId(userId, {
+    avatarUrl: existing?.avatarUrl ?? null,
+    phone: form.phone || existing?.phone || null,
+    dateOfBirth: form.dateOfBirth || existing?.dateOfBirth || null,
+    gender: existing?.gender ?? null,
+    address: form.address || existing?.address || null,
+    cccd: existing?.cccd ?? null,
+    departmentBusiness: form.specialization || existing?.departmentBusiness || null,
+    skills,
+    educations,
+    certifications: existing?.certifications || [],
+    languages: existing?.languages || [],
+    notes: { ...(existing?.notes || {}), experienceYears: Number(form.experienceYears) || 0 },
+  });
+};
+
 export const MembersWorkload: React.FC = () => {
-  const { canManageStaff, isAdmin, adminArea, setAdminArea, setActiveTab } = useAuthStore();
+  const { canManageStaff, isAdmin, currentUser, setAdminArea, setActiveTab } = useAuthStore();
+  const canReviewProfiles = isAdmin() || currentUser.role === 'HR';
+  const canManageAccounts = canManageStaff();
+  const canManagePermissions = isAdmin() || currentUser.role === 'HR';
   const setFilter = useFilterStore((state) => state.setFilter);
-  const [activeSection, setActiveSection] = useState<'staff' | 'create' | 'permissions' | 'approvals'>('staff');
+  const [activeSection, setActiveSection] = useState<'staff' | 'create' | 'performance' | 'permissions' | 'approvals'>('staff');
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [search, setSearch] = useState('');
@@ -115,6 +115,16 @@ export const MembersWorkload: React.FC = () => {
   const [profileError, setProfileError] = useState('');
   const [staffError, setStaffError] = useState('');
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+  const [performance, setPerformance] = useState<Record<string, EmployeePerformance>>({});
+  const [performanceLoading, setPerformanceLoading] = useState(false);
+  const [performanceError, setPerformanceError] = useState('');
+  const [expandedPerformance, setExpandedPerformance] = useState<Record<string, boolean>>({});
+  const [selectedPerformanceProject, setSelectedPerformanceProject] = useState<Record<string, string>>({});
+  const [performanceNameFilter, setPerformanceNameFilter] = useState('');
+  const [performanceDepartmentFilter, setPerformanceDepartmentFilter] = useState('ALL');
+  const [performanceProjectFilter, setPerformanceProjectFilter] = useState('ALL');
+  const [performanceLoadFilter, setPerformanceLoadFilter] = useState('ALL');
+  const [expandedTaskGroups, setExpandedTaskGroups] = useState<Record<string, boolean>>({});
 
   const loadData = async () => {
     const [userData, departmentData] = await Promise.all([userApi.getUsers(), departmentApi.getDepartments()]);
@@ -127,7 +137,35 @@ export const MembersWorkload: React.FC = () => {
   useEffect(() => { loadData().catch(() => undefined); }, []);
 
   useEffect(() => {
-    if (!selectedUser || detailTab !== 'projects') return;
+    if (!isAdmin() || activeSection !== 'performance') return;
+    let active = true;
+    setPerformanceLoading(true);
+    setPerformanceError('');
+    Promise.all([
+      projectApi.getProjects(),
+      taskApi.getTasks(),
+    ]).then(async ([projects, tasks]) => {
+      const memberLists = await Promise.all(projects.map((project) => projectMemberApi.getMembers(project.id)));
+      if (!active) return;
+      const byUser: Record<string, EmployeePerformance> = {};
+      users.forEach((user) => { byUser[String(user.id)] = { projects: [], tasks: [] }; });
+      memberLists.forEach((members, index) => members.forEach((member) => {
+        const key = String(member.userId);
+        if (byUser[key]) byUser[key].projects.push({ ...member, projectName: projects[index].name } as ProjectMember);
+      }));
+      tasks.forEach((task) => {
+        const key = String(task.assigneeId ?? '');
+        if (byUser[key]) byUser[key].tasks.push(task);
+      });
+      setPerformance(byUser);
+    }).catch((error) => {
+      if (active) setPerformanceError(error instanceof Error ? error.message : 'Không tải được dữ liệu theo dõi hiệu suất.');
+    }).finally(() => { if (active) setPerformanceLoading(false); });
+    return () => { active = false; };
+  }, [activeSection, currentUser.role, users]);
+
+  useEffect(() => {
+    if (!selectedUser || detailTab !== 'projects' || currentUser.role === 'HR') return;
     let active = true;
     setEmployeeProjects([]);
     setProjectsError('');
@@ -148,7 +186,7 @@ export const MembersWorkload: React.FC = () => {
         if (active) setProjectsLoading(false);
       });
     return () => { active = false; };
-  }, [selectedUser?.id, detailTab]);
+  }, [selectedUser?.id, detailTab, currentUser.role]);
 
   useEffect(() => {
     if (!selectedUser) {
@@ -207,29 +245,34 @@ export const MembersWorkload: React.FC = () => {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     let savedUserId = editingUser?.id;
-    if (editingUser) {
-      await userApi.updateUser(editingUser.id, {
-        fullName: form.fullName,
-        email: form.email,
-        departmentId: form.departmentId ? Number(form.departmentId) : undefined,
-        systemRole: form.systemRole,
-        status: form.status,
-      });
-    } else {
-      const createdUser = await userApi.createUser({
-        fullName: form.fullName,
-        email: form.email,
-        password: form.password,
-        departmentId: form.departmentId ? Number(form.departmentId) : undefined,
-        systemRole: form.systemRole,
-        status: form.status,
-      });
-      savedUserId = createdUser.id;
+    setStaffError('');
+    try {
+      if (editingUser) {
+        await userApi.updateUser(editingUser.id, {
+          fullName: form.fullName,
+          email: form.email,
+          departmentId: form.departmentId ? Number(form.departmentId) : undefined,
+          systemRole: form.systemRole,
+          status: form.status,
+        });
+      } else {
+        const createdUser = await userApi.createUser({
+          fullName: form.fullName,
+          email: form.email,
+          password: form.password,
+          departmentId: form.departmentId ? Number(form.departmentId) : undefined,
+          systemRole: form.systemRole,
+          status: form.status,
+        });
+        savedUserId = createdUser.id;
+      }
+      if (savedUserId !== undefined) await persistEmployeeProfile(savedUserId, form);
+      setIsFormOpen(false);
+      await loadData();
+      if (!editingUser) setActiveSection('staff');
+    } catch (error) {
+      setStaffError(error instanceof Error ? error.message : 'Không thể lưu thông tin nhân sự. Vui lòng thử lại.');
     }
-    setIsFormOpen(false);
-    await loadData();
-    if (savedUserId !== undefined) saveLocalProfile(savedUserId, form);
-    if (!editingUser) setActiveSection('staff');
   };
 
   const deleteUser = async (user: User) => {
@@ -270,7 +313,7 @@ export const MembersWorkload: React.FC = () => {
         <Users className="h-4 w-4" aria-hidden="true" />
         Nhân sự
       </button>
-      {canManageStaff() && (
+      {canManageAccounts && (
         <button
           type="button"
           role="tab"
@@ -282,7 +325,8 @@ export const MembersWorkload: React.FC = () => {
           Thêm nhân sự
         </button>
       )}
-      {isAdmin() && adminArea !== 'PEOPLE' && (
+      {isAdmin() && <button type="button" role="tab" aria-selected={activeSection === 'performance'} onClick={() => setActiveSection('performance')} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${activeSection === 'performance' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}><BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />Theo dõi hiệu suất</button>}
+      {canManagePermissions && (
         <button
           type="button"
           role="tab"
@@ -294,11 +338,11 @@ export const MembersWorkload: React.FC = () => {
           Phân quyền
         </button>
       )}
-      {isAdmin() && <button type="button" role="tab" aria-selected={activeSection === 'approvals'} onClick={() => setActiveSection('approvals')} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${activeSection === 'approvals' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}><FileText className="h-4 w-4" aria-hidden="true" />Phê duyệt</button>}
+      {canReviewProfiles && <button type="button" role="tab" aria-selected={activeSection === 'approvals'} onClick={() => setActiveSection('approvals')} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${activeSection === 'approvals' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}><FileText className="h-4 w-4" aria-hidden="true" />Phê duyệt</button>}
     </div>
   );
 
-  if (activeSection === 'permissions' && isAdmin()) {
+  if (activeSection === 'permissions' && canManagePermissions) {
     return (
       <div className="space-y-4">
         {sectionTabs}
@@ -307,7 +351,25 @@ export const MembersWorkload: React.FC = () => {
     );
   }
 
-  if (activeSection === 'approvals' && isAdmin()) return <div className="space-y-4">{sectionTabs}<ProfileApprovalBoard /></div>;
+  if (activeSection === 'approvals' && canReviewProfiles) return <div className="space-y-4">{sectionTabs}<ProfileApprovalBoard /></div>;
+
+  if (activeSection === 'performance' && isAdmin()) {
+    const toggleGroup = (key: string) => setExpandedTaskGroups((current) => ({ ...current, [key]: !current[key] }));
+    const performanceProjects = Array.from(new Map(Object.values(performance).flatMap((row) => row.projects.map((project) => [String(project.projectId), { id: project.projectId, name: (project as ProjectMember & { projectName?: string }).projectName || `Dự án ${project.projectId}` }] as const))).values());
+    const performanceUsers = users.filter((user) => {
+      const nameMatches = !performanceNameFilter.trim() || normalizeSearch(user.full_name || user.name).includes(normalizeSearch(performanceNameFilter));
+      const departmentMatches = performanceDepartmentFilter === 'ALL' || String(user.departmentId ?? user.department_id) === performanceDepartmentFilter;
+      const projectMatches = performanceProjectFilter === 'ALL' || (performance[String(user.id)]?.projects || []).some((project) => String(project.projectId) === performanceProjectFilter);
+      const activeTasks = (performance[String(user.id)]?.tasks || []).filter((task) => task.status !== 'DONE');
+      const load = activeTasks.reduce((sum, task) => sum + (task.workload === 'HIGH' ? 4 : task.workload === 'LOW' ? 1 : 2), 0);
+      const loadStatus = load === 0 ? 'FREE' : load <= 4 ? 'STABLE' : load <= 8 ? 'NEAR' : 'OVER';
+      const loadMatches = performanceLoadFilter === 'ALL' || loadStatus === performanceLoadFilter;
+      return nameMatches && departmentMatches && projectMatches && loadMatches;
+    });
+    const taskStateLabel = (task: PerformanceTask) => task.status === 'DONE' ? 'Đã hoàn thành' : task.status === 'IN_PROGRESS' || task.status === 'REVIEW' ? 'Đang làm' : 'Đã giao';
+    const taskStateClasses = (task: PerformanceTask) => task.status === 'DONE' ? 'bg-emerald-50 text-emerald-700' : task.status === 'IN_PROGRESS' || task.status === 'REVIEW' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600';
+    return <div className="space-y-4">{sectionTabs}<section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h2 className="text-sm font-bold text-slate-800">Theo dõi hiệu suất</h2><p className="mt-1 text-[11px] text-slate-400">Tổng quan dự án và nhiệm vụ theo từng nhân viên</p></div><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">{performanceUsers.length} / {users.length} nhân sự</span></div><div className="grid grid-cols-1 gap-2 border-b border-slate-100 px-5 py-3 sm:grid-cols-2 xl:grid-cols-4"><label className="relative"><Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400"/><input value={performanceNameFilter} onChange={(event) => setPerformanceNameFilter(event.target.value)} placeholder="Tìm theo tên nhân viên..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs"/></label><select aria-label="Lọc theo phòng ban" value={performanceDepartmentFilter} onChange={(event) => setPerformanceDepartmentFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Tất cả phòng ban</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select><select aria-label="Lọc theo dự án" value={performanceProjectFilter} onChange={(event) => setPerformanceProjectFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Tất cả dự án</option>{performanceProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><select aria-label="Lọc theo độ tải" value={performanceLoadFilter} onChange={(event) => setPerformanceLoadFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Mọi mức tải</option><option value="FREE">Rảnh</option><option value="STABLE">Ổn định</option><option value="NEAR">Gần ngưỡng</option><option value="OVER">Quá tải</option></select></div>{performanceError && <div role="alert" className="m-4 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{performanceError}</div>}{performanceLoading ? <div className="py-16 text-center text-xs text-slate-400"><LoaderCircle className="mx-auto mb-2 h-5 w-5 animate-spin"/>Đang tải dữ liệu từ hệ thống...</div> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-400"><tr><th className="px-5 py-3 font-semibold">Nhân viên</th><th className="px-4 py-3 font-semibold">Phòng ban</th><th className="px-4 py-3 font-semibold">Dự án tham gia</th><th className="px-4 py-3 font-semibold">Task được giao</th><th className="px-4 py-3 font-semibold">Độ tải nhân viên</th></tr></thead><tbody className="divide-y divide-slate-100">{performanceUsers.map((user) => { const row = performance[String(user.id)] || { projects: [], tasks: [] }; const activeTasks = row.tasks.filter((task) => task.status !== 'DONE'); const inProgress = row.tasks.filter((task) => task.status === 'IN_PROGRESS' || task.status === 'REVIEW'); const completed = row.tasks.filter((task) => task.status === 'DONE'); const overdue = row.tasks.filter((task) => task.status !== 'DONE' && (task.overdueDays || 0) > 0); const workloadUnits = activeTasks.reduce((sum, task) => sum + (task.workload === 'HIGH' ? 4 : task.workload === 'LOW' ? 1 : 2), 0); const isOpen = !!expandedPerformance[String(user.id)]; const selectedProjectId = selectedPerformanceProject[String(user.id)] || ''; const selectedTasks = selectedProjectId ? row.tasks.filter((task) => String(task.projectId) === selectedProjectId) : row.tasks; const selectedInProgress = selectedTasks.filter((task) => task.status === 'IN_PROGRESS' || task.status === 'REVIEW'); const selectedCompleted = selectedTasks.filter((task) => task.status === 'DONE'); const selectedOverdue = selectedTasks.filter((task) => task.status !== 'DONE' && (task.overdueDays || 0) > 0); const groups: Array<[string, string, PerformanceTask[]]> = [['assigned', 'Đã giao', selectedTasks], ['inprogress', 'Đang làm', selectedInProgress], ['completed', 'Đã hoàn thành', selectedCompleted], ['overdue', 'Quá hạn', selectedOverdue]]; return <React.Fragment key={user.id}><tr className="align-top hover:bg-slate-50/70"><td className="px-5 py-4"><div className="flex items-center gap-2.5"><button type="button" aria-label={`${isOpen ? 'Thu gọn' : 'Mở rộng'} ${user.name}`} onClick={() => setExpandedPerformance((current) => ({ ...current, [String(user.id)]: !current[String(user.id)] }))} className="rounded-lg p-1 text-slate-400 hover:bg-blue-50 hover:text-blue-600">{isOpen ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}</button><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-100 text-[10px] font-bold text-blue-700">{(user.full_name || user.name || '?').charAt(0)}</span><span><b className="block text-xs text-slate-800">{user.full_name || user.name}</b><span className="text-[10px] text-slate-400">{user.email}</span></span></div></td><td className="px-4 py-4 text-slate-500">{user.departmentName || user.department_name || 'Chưa có phòng ban'}</td><td className="px-4 py-4"><button type="button" onClick={() => setExpandedPerformance((current) => ({ ...current, [String(user.id)]: !current[String(user.id)] }))} className="rounded-full bg-indigo-50 px-3 py-1.5 font-bold text-indigo-700 hover:bg-indigo-100">{row.projects.length} dự án</button></td><td className="px-4 py-4"><div className="flex flex-wrap gap-1.5"><button type="button" title="Task chưa hoàn thành" onClick={() => toggleGroup(`${user.id}:assigned`)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700"><span aria-hidden="true">◷</span>{activeTasks.length}<span className="font-medium text-slate-500">mở</span></button><button type="button" title="Task đang làm" onClick={() => toggleGroup(`${user.id}:inprogress`)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-bold text-blue-700"><span aria-hidden="true">↗</span>{inProgress.length}<span className="font-medium">làm</span></button><button type="button" title="Task hoàn thành" onClick={() => toggleGroup(`${user.id}:completed`)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 font-bold text-emerald-700"><span aria-hidden="true">✓</span>{completed.length}<span className="font-medium">xong</span></button><button type="button" title="Task quá hạn" onClick={() => toggleGroup(`${user.id}:overdue`)} className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold ${overdue.length ? 'bg-red-100 text-red-700' : 'bg-slate-50 text-slate-400'}`}><span aria-hidden="true">!</span>{overdue.length}<span className="font-medium">trễ</span></button></div></td><td className="px-4 py-4"><div className="w-36"><div className="mb-1 flex justify-between text-[10px]"><span className="font-semibold text-slate-600">{workloadUnits <= 8 ? (workloadUnits === 0 ? 'Rảnh' : workloadUnits <= 4 ? 'Ổn định' : 'Gần ngưỡng') : 'Quá tải'}</span><span className="text-slate-500">{workloadUnits}/8</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${workloadUnits > 8 ? 'bg-red-500' : workloadUnits > 4 ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${Math.min(workloadUnits / 8 * 100, 100)}%` }}/></div><span className="text-[9px] text-slate-400">C 4 · TB 2 · T 1 / task</span></div></td></tr>{isOpen && <tr className="bg-slate-50/70"><td colSpan={5} className="px-5 pb-4 pt-1"><div className="grid gap-3 lg:grid-cols-2"><div className="rounded-2xl border border-slate-100 bg-white p-4"><h3 className="text-xs font-bold text-slate-800">Dự án đang tham gia <span className="ml-1 text-slate-400">({row.projects.length})</span></h3><div className="mt-3 space-y-2">{row.projects.map((project) => <button type="button" key={project.projectId} aria-pressed={selectedProjectId === String(project.projectId)} onClick={() => setSelectedPerformanceProject((current) => ({ ...current, [String(user.id)]: selectedProjectId === String(project.projectId) ? "" : String(project.projectId) }))} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left transition ${selectedProjectId === String(project.projectId) ? "border-blue-200 bg-blue-50" : "border-transparent bg-slate-50 hover:border-blue-100 hover:bg-blue-50/50"}`}><div><b className="block text-[11px] text-slate-700">{(project as ProjectMember & {projectName?: string}).projectName}</b><span className="text-[10px] text-slate-400">{project.projectRole.replace(/_/g, ' ')}</span></div><span className="text-[10px] text-slate-500">{row.tasks.filter((task) => String(task.projectId) === String(project.projectId)).length} task</span></button>)}{!row.projects.length && <p className="text-[11px] text-slate-400">Chưa tham gia dự án nào.</p>}</div></div><div className="rounded-2xl border border-slate-100 bg-white p-4"><h3 className="text-xs font-bold text-slate-800">Chi tiết nhiệm vụ{selectedProjectId && <span className="ml-1 font-medium text-blue-600">· {(row.projects.find((project) => String(project.projectId) === selectedProjectId) as (ProjectMember & { projectName?: string }) | undefined)?.projectName}</span>}</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{groups.map(([key,label,items]) => <div key={key} className="rounded-xl border border-slate-100"><button type="button" onClick={() => toggleGroup(`${user.id}:${key}`)} className="flex w-full items-center justify-between px-3 py-2 text-left"><span className="text-[10px] font-semibold text-slate-600">{label}</span><span className="flex items-center gap-1.5"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{items.length}</span><ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition ${expandedTaskGroups[`${user.id}:${key}`] ? 'rotate-180' : ''}`}/></span></button>{expandedTaskGroups[`${user.id}:${key}`] && <div className="max-h-48 space-y-1 overflow-y-auto border-t border-slate-100 p-2">{items.map((task) => <div key={task.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-2"><span className="min-w-0"><b className="block truncate text-[10px] text-slate-700">{task.title}</b><span className="text-[9px] text-slate-400">{task.projectName || 'Dự án'}</span></span><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${taskStateClasses(task)}`}>{taskStateLabel(task)}</span></div>)}{!items.length && <p className="px-1 py-2 text-[10px] text-slate-400">Không có task trong nhóm này.</p>}</div>}</div>)}</div></div></div></td></tr>}</React.Fragment>;})}{!performanceUsers.length && <tr><td colSpan={5} className="px-5 py-12 text-center text-xs text-slate-400">Chưa có nhân sự.</td></tr>}</tbody></table></div>}</section></div>;
+  }
 
   return (
     <div className="space-y-4">
@@ -332,7 +394,7 @@ export const MembersWorkload: React.FC = () => {
             </select>
             <select aria-label="Lọc vai trò" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
               <option value="ALL">Tất cả vai trò</option>
-              {['ADMIN', 'MANAGER', 'EMPLOYEE'].map((role) => <option key={role} value={role}>{role.replace(/_/g, ' ')}</option>)}
+              {['ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'].map((role) => <option key={role} value={role}>{role === 'HR' ? 'Quản lý nhân sự (HR)' : role.replace(/_/g, ' ')}</option>)}
             </select>
             <label>
               <span className="sr-only">Lọc trạng thái làm việc</span>
@@ -374,7 +436,7 @@ export const MembersWorkload: React.FC = () => {
                     <td className="px-5 py-3.5">
                       <div className="flex justify-end gap-1">
                         <button type="button" title="Xem chi tiết" aria-label={`Xem ${user.full_name || user.name}`} onClick={() => { setSelectedUser(user); setDetailTab('profile'); }} className="rounded-lg p-1.5 hover:bg-blue-50"><Eye className="h-3.5 w-3.5 text-blue-600" /></button>
-                        {canManageStaff() && <>
+                        {canManageAccounts && (isAdmin() || (user.system_role || user.role) !== 'ADMIN') && <>
                           <button type="button" title="Sửa nhân sự" aria-label={`Sửa ${user.full_name || user.name}`} onClick={() => openEdit(user)} className="rounded-lg p-1.5 hover:bg-blue-50"><Edit2 className="h-3.5 w-3.5 text-blue-600" /></button>
                           <button type="button" title={deletingUserId === String(user.id) ? 'Đang ngừng hoạt động' : 'Ngừng hoạt động'} aria-label={`Ngừng hoạt động ${user.full_name || user.name}`} disabled={deletingUserId === String(user.id)} onClick={() => deleteUser(user)} className="rounded-lg p-1.5 hover:bg-red-50 disabled:cursor-wait disabled:opacity-50">{deletingUserId === String(user.id) ? <LoaderCircle className="h-3.5 w-3.5 animate-spin text-red-500" /> : <Trash2 className="h-3.5 w-3.5 text-red-500" />}</button>
                         </>}
@@ -403,7 +465,7 @@ export const MembersWorkload: React.FC = () => {
               {[
                 ['profile', 'Thông tin chung'],
                 ['attendance', 'Chấm công & lịch sử'],
-                ['projects', 'Dự án tham gia'],
+                ...(currentUser.role === 'HR' ? [] : [['projects', 'Dự án tham gia']]),
                 ['payroll', 'Lương & hợp đồng'],
               ].map(([tab, label]) => (
                 <button key={tab} type="button" role="tab" aria-selected={detailTab === tab} onClick={() => setDetailTab(tab as typeof detailTab)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${detailTab === tab ? 'bg-blue-600 text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>{label}</button>
@@ -493,7 +555,7 @@ export const MembersWorkload: React.FC = () => {
       )}
       </div>
 
-      {(isFormOpen || (activeSection === 'create' && canManageStaff())) && (
+      {(isFormOpen || (activeSection === 'create' && canManageAccounts)) && (
         <div className={activeSection === 'create' ? 'rounded-3xl border border-slate-100 bg-white p-5 shadow-sm' : 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4'} onMouseDown={() => {
           if (activeSection !== 'create') setIsFormOpen(false);
         }}>
@@ -504,7 +566,7 @@ export const MembersWorkload: React.FC = () => {
               <label className="text-xs text-slate-500">Email<input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
               {!editingUser && <label className="text-xs text-slate-500">Mật khẩu<input required minLength={6} type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>}
               <label className="text-xs text-slate-500">Phòng ban<select value={form.departmentId} onChange={(event) => setForm({ ...form, departmentId: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="">Không chọn</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
-              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="EMPLOYEE">Employee</option><option value="MANAGER">Manager</option><option value="ADMIN">Admin</option></select></label>
+              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!canManagePermissions} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500"><option value="EMPLOYEE">Employee</option>{canManagePermissions && <><option value="MANAGER">Manager</option><option value="HR">Quản lý nhân sự (HR)</option></>}{isAdmin() && <option value="ADMIN">Admin</option>}</select></label>
               <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
             </div>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => {

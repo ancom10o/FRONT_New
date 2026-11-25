@@ -10,6 +10,9 @@ export const taskSchema = z.object({
     .max(500, 'Mô tả không quá 500 ký tự')
     .optional()
     .default(''),
+  workload: z.enum(['LOW', 'MEDIUM', 'HIGH'], {
+    required_error: 'Vui lòng chọn khối lượng',
+  }),
   projectId: z
     .string({ required_error: 'Vui lòng chọn dự án' })
     .min(1, 'Vui lòng chọn dự án'),

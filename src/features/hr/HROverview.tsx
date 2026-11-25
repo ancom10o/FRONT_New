@@ -6,7 +6,7 @@ import { Department, Role, User } from '../../types';
 import { useAuthStore } from '../../store/auth.store';
 
 const roleMeta: Record<Role, { label: string; color: string }> = {
-  ADMIN: { label: 'Admin', color: '#7c3aed' }, MANAGER: { label: 'Manager', color: '#2563eb' }, EMPLOYEE: { label: 'Employee', color: '#10b981' },
+  ADMIN: { label: 'Admin', color: '#7c3aed' }, HR: { label: 'Quản lý nhân sự', color: '#db2777' }, MANAGER: { label: 'Manager', color: '#2563eb' }, EMPLOYEE: { label: 'Employee', color: '#10b981' },
 };
 
 export const HROverview: React.FC = () => {

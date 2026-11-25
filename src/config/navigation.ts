@@ -19,6 +19,11 @@ export const adminPeopleNavigation: NavItem[] = [
   { id: 'departments', label: 'Phòng ban', description: 'Cơ cấu và quản lý bộ phận', icon: Building2 },
   { id: 'permissions', label: 'Quản lý tài khoản', description: 'Tài khoản và vai trò hệ thống', icon: ShieldCheck },
 ];
+export const hrNavigation: NavItem[] = [
+  { id: 'members', label: 'Nhân sự', description: 'Hồ sơ, tài khoản và phê duyệt', icon: Users },
+  { id: 'departments', label: 'Phòng ban', description: 'Cơ cấu và quản lý bộ phận', icon: Building2 },
+  { id: 'permissions', label: 'Phân quyền', description: 'Tài khoản và vai trò nhân sự', icon: ShieldCheck },
+];
 export const managerNavigation: NavItem[] = [
   { id: 'projects', label: 'Dự án', description: 'Dự án trong phạm vi của bạn', icon: FolderKanban },
   { id: 'tasks', label: 'Công việc', description: 'Phân công, checklist và review', icon: ListChecks },
@@ -37,4 +42,5 @@ export const messageNavigation: NavItem = { id: 'messages', label: 'Tin nhắn',
 export const adminMessageNavigation: NavItem[] = [messageNavigation];
 export const getDefaultTab = (role: Role, area: AdminArea = 'PROJECTS') => role === 'ADMIN'
   ? area === 'PROJECTS' ? 'project-overview' : area === 'PEOPLE' ? 'people-overview' : 'messages'
+  : role === 'HR' ? 'members'
   : role === 'MANAGER' ? 'projects' : 'employee-projects';

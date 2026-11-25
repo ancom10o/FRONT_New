@@ -8,12 +8,14 @@ import { useFilterStore } from '../../store/filter.store';
 
 const roles: Array<{ value: Role; label: string; description: string }> = [
   { value: 'ADMIN', label: 'Admin', description: 'Toàn quyền quản trị hệ thống' },
+  { value: 'HR', label: 'Quản lý nhân sự (HR)', description: 'Quản lý tài khoản, hồ sơ, phòng ban và yêu cầu nhân sự; không xem theo dõi hiệu suất hoặc cấp vai trò Admin' },
   { value: 'MANAGER', label: 'Manager', description: 'Quản lý dự án, công việc và nhân sự; vai trò phụ trách được gán riêng theo từng dự án' },
   { value: 'EMPLOYEE', label: 'Employee', description: 'Thực hiện và cập nhật công việc được giao' },
 ];
 
 export const PermissionManagement: React.FC = () => {
   const { isAdmin, currentUser } = useAuthStore();
+  const canManageRoles = isAdmin() || currentUser.role === 'HR';
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const { filters, setFilter } = useFilterStore();
@@ -52,7 +54,13 @@ export const PermissionManagement: React.FC = () => {
     setError('');
     setSuccess('');
     try {
-      await userApi.updateUser(user.id, { systemRole: role });
+      await userApi.updateUser(user.id, {
+        fullName: user.full_name || user.name,
+        email: user.email,
+        departmentId: Number(user.departmentId ?? user.department_id) || undefined,
+        systemRole: role,
+        status: user.status,
+      });
       setUsers((current) => current.map((item) => item.id === user.id
         ? { ...item, system_role: role, role }
         : item));
@@ -64,8 +72,8 @@ export const PermissionManagement: React.FC = () => {
     }
   };
 
-  if (!isAdmin()) {
-    return <div className="bg-white rounded-3xl border border-red-100 p-10 text-center text-sm text-red-600">Chỉ tài khoản Admin mới có quyền truy cập trang phân quyền.</div>;
+  if (!canManageRoles) {
+    return <div className="bg-white rounded-3xl border border-red-100 p-10 text-center text-sm text-red-600">Bạn không có quyền truy cập trang phân quyền.</div>;
   }
 
   return (
@@ -73,7 +81,7 @@ export const PermissionManagement: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><ShieldCheck className="w-5 h-5" /></div>
-          <div><h2 className="text-sm font-bold text-slate-800">Quản lý vai trò người dùng</h2><p className="text-xs text-slate-400 mt-1">Vai trò hệ thống gồm Admin, Manager và Employee. Vai trò Project Leader/Project Manager được gán riêng trong từng dự án.</p></div>
+          <div><h2 className="text-sm font-bold text-slate-800">Quản lý vai trò người dùng</h2><p className="text-xs text-slate-400 mt-1">HR có thể quản lý vai trò nhân sự nhưng không thể cấp hoặc thay đổi vai trò Admin.</p></div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
           <label className="relative"><Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" /><input value={search} onChange={(event) => setFilter('searchTerm', event.target.value)} placeholder="Tìm nhân sự..." className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-400" /></label>
@@ -92,6 +100,8 @@ export const PermissionManagement: React.FC = () => {
               const currentRole = user.system_role || user.role;
               const department = departments.find((item) => String(item.id) === String(user.departmentId ?? user.department_id));
               const isCurrentAccount = String(user.id) === String(currentUser.id);
+              const isLockedAdmin = currentUser.role === 'HR' && currentRole === 'ADMIN';
+              const availableRoles = isAdmin() ? roles : roles.filter((role) => role.value !== 'ADMIN' || currentRole === 'ADMIN');
               return (
                 <div key={user.id} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -100,12 +110,12 @@ export const PermissionManagement: React.FC = () => {
                   </div>
                   <select
                     value={currentRole}
-                    disabled={savingId === user.id || isCurrentAccount}
+                    disabled={savingId === user.id || isCurrentAccount || isLockedAdmin}
                     onChange={(event) => updateRole(user, event.target.value as Role)}
                     className="md:w-52 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs disabled:opacity-60"
-                    title={isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : undefined}
+                    title={isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : isLockedAdmin ? 'Chỉ Admin mới có thể thay đổi vai trò Admin' : undefined}
                   >
-                    {roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+                    {availableRoles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                   </select>
                 </div>
               );

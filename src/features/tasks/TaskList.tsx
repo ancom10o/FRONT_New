@@ -187,6 +187,7 @@ export const TaskList: React.FC = () => {
                   </td>
                   <td className="py-3 pr-3">
                     <PriorityBadge priority={t.priority} />
+                    <div className="mt-1 text-[10px] text-violet-700">Khối lượng: {t.workload ? { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao' }[t.workload] : 'Chưa cập nhật'}</div>
                   </td>
                   <td className="py-3 text-slate-500 whitespace-nowrap">{formatDate(t.deadline || t.dueDate)}</td>
                   {hasAnyAction && (

@@ -97,6 +97,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   canManageStaff: () => {
     const role = get().currentUser.role;
-    return ['ADMIN', 'MANAGER'].includes(role);
+    return ['ADMIN', 'HR', 'MANAGER'].includes(role);
   },
 }));
