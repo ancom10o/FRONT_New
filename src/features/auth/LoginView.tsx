@@ -59,8 +59,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
               <Building2 className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <p className="font-bold tracking-tight">Enterprise Task</p>
-              <p className="text-xs text-blue-100">Management Workspace</p>
+              <p className="font-bold tracking-tight">Quản lý Công việc</p>
+              <p className="text-xs text-blue-100">Không gian làm việc</p>
             </div>
           </div>
 
@@ -84,7 +84,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
               ))}
             </div>
           </div>
-          <p className="relative text-xs text-blue-200/70">Enterprise Work & Project Management Platform</p>
         </section>
 
         <section className="flex items-center justify-center bg-white/70 px-5 py-10 backdrop-blur-sm sm:px-10 lg:bg-white lg:px-12">
@@ -93,7 +92,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-200">
                 <Building2 className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span className="font-bold text-slate-800">Enterprise Task</span>
+              <span className="font-bold text-slate-800">Quản lý Công việc</span>
             </div>
 
             <form onSubmit={submit} className="space-y-6 animate-fade-in motion-reduce:animate-none" aria-label="Đăng nhập hệ thống">
