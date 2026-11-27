@@ -214,9 +214,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
                 </div>
               )}
 
-              <p className="text-center text-xs leading-5 text-slate-400">
-                Phiên làm việc được bảo vệ bằng mã hóa và xác thực tài khoản.
-              </p>
             </form>
           </div>
         </section>
