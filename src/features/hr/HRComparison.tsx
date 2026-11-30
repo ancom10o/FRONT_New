@@ -16,16 +16,12 @@ export const HRComparison: React.FC = () => {
     <div className="bg-white/90 backdrop-blur-md border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4">
       <div>
         <h2 className="text-sm font-bold text-slate-800">So sánh nhân sự theo điểm & đúng hạn</h2>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Biểu đồ thanh thể hiện điểm đánh giá, click vào tên nhân sự trong bảng để xem chi tiết.
-        </p>
       </div>
 
       {isLoading ? (
         <SkeletonTable rows={4} cols={3} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Horizontal Bar Chart (2 cols) */}
           <div className="lg:col-span-2 bg-slate-50/50 p-4 rounded-3xl border border-slate-100">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-700">Xếp hạng điểm (Top 15)</span>
@@ -51,7 +47,6 @@ export const HRComparison: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick Ranking List (1 col) */}
           <div className="bg-white border border-slate-100 rounded-3xl p-4 shadow-sm space-y-3">
             <h3 className="text-xs font-bold text-slate-800">Bảng xếp hạng nhanh</h3>
             <div className="divide-y divide-slate-100 text-xs">

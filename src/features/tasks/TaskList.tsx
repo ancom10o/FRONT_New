@@ -17,8 +17,9 @@ export const TaskList: React.FC = () => {
   const detailScrollRef = useRef<HTMLDivElement>(null);
   const { filters } = useFilterStore();
   const { currentUser } = useAuthStore();
+  const isEmployee = currentUser.role === 'EMPLOYEE';
   const taskFilters = useMemo(() => filters, [filters]);
-  const { tasks, isLoading, refetch } = useGetTasks(taskFilters);
+  const { tasks, isLoading, refetch } = useGetTasks(taskFilters, isEmployee);
   const { createTask } = useCreateTask();
   const { updateTask } = useUpdateTask();
   const { deleteTask } = useDeleteTask();
@@ -84,7 +85,6 @@ export const TaskList: React.FC = () => {
     const date = String(value || '').slice(0, 10);
     return /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : 'Chưa cập nhật';
   };
-  const isEmployee = currentUser.role === 'EMPLOYEE';
   const hasAnyAction = true;
   const projects = [...new Map(tasks.map((task) => [String(task.projectId), { id: String(task.projectId), name: task.projectName || 'Dự án' }])).values()];
   const visibleTasks = tasks.filter((task) => `${task.title} ${task.assigneeName || ''} ${task.projectName || ''}`.toLowerCase().includes(search.toLowerCase()))

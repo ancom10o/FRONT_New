@@ -48,7 +48,7 @@ export const ProjectFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSuc
   return <div className={isPage ? 'w-full' : 'fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm'}>
     <div className={`w-full rounded-3xl border border-slate-100 bg-white shadow-2xl ${isPage ? 'p-5' : 'max-w-2xl p-6'}`}>
       <div className="flex items-start justify-between border-b border-slate-100 pb-4">
-        <div><h3 className="text-base font-bold text-slate-900">{initialProject ? 'Chỉnh sửa dự án' : 'Tạo dự án mới'}</h3><p className="mt-1 text-xs text-slate-500">Thông tin nghiệp vụ cốt lõi theo hợp đồng Project.</p></div>
+        <div><h3 className="text-base font-bold text-slate-900">{initialProject ? 'Chỉnh sửa dự án' : 'Tạo dự án mới'}</h3></div>
         {!isPage && <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>}
       </div>
       <form onSubmit={handleSubmit(submit)} className="space-y-5 pt-5">

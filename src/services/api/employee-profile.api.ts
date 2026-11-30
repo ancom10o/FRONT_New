@@ -1,4 +1,5 @@
 import { apiClient, ApiResponse, unwrapResponse } from './client';
+import { extractDocumentText } from '../../features/members/cv-extractor';
 
 export interface EmployeeProfile {
   id: number;
@@ -56,10 +57,8 @@ export const employeeProfileApi = {
     return unwrapResponse(response.data);
   },
   extractCv: async (file: File): Promise<CvExtraction> => {
-    const form = new FormData();
-    form.append('file', file);
-    const response = await apiClient.post<ApiResponse<CvExtraction>>('/ai/cv-extract', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    const text = await extractDocumentText(file);
+    const response = await apiClient.post<ApiResponse<CvExtraction>>('/ai/cv-extract', { text }, {
       timeout: 150000,
     });
     return unwrapResponse(response.data);

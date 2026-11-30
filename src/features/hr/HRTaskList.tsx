@@ -10,9 +10,6 @@ export const HRTaskList: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-sm font-bold text-slate-800">Danh sách công việc vi phạm deadline</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Thể hiện hạn chót, ngày hoàn thành thực tế, số ngày trễ kỷ luật cho từng công việc.
-          </p>
         </div>
         <span className="text-xs font-semibold px-2.5 py-1 bg-rose-50 text-rose-600 rounded-xl">
           {violations.length} công việc vi phạm

@@ -139,8 +139,8 @@ export const extractDocumentText = async (file: File, onProgress?: CvExtractionP
     throw new Error('Tài liệu vượt quá dung lượng 10 MB.');
   }
   const extension = file.name.split('.').pop()?.toLowerCase();
-  if (!['pdf', 'docx', 'txt'].includes(extension || '')) {
-    throw new Error('Chỉ hỗ trợ tài liệu PDF, DOCX hoặc TXT.');
+  if (!['pdf', 'docx', 'txt', 'png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(extension || '')) {
+    throw new Error('Định dạng CV chưa được hỗ trợ. Hãy dùng PDF, DOCX, TXT, PNG, JPG hoặc WEBP.');
   }
   const text = await extractFileText(file, onProgress);
   if (!text.trim()) {

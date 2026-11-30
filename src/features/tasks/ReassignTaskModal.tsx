@@ -56,7 +56,6 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-800">Đổi người phụ trách chính</h3>
-              <p className="text-[11px] text-slate-400">Chuyển giao quyền Assignee cho nhân sự khác</p>
             </div>
           </div>
           <button

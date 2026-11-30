@@ -69,7 +69,7 @@ export const ManagerTeam: React.FC = () => {
       <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><Users className="h-5 w-5" /></div>
-          <div><h2 className="text-sm font-bold text-slate-800">Nhân sự bộ phận</h2><p className="mt-1 text-xs text-slate-400">Chức vụ chuyên môn và workload trong các dự án bạn được tham gia.</p></div>
+          <div><h2 className="text-sm font-bold text-slate-800">Nhân sự bộ phận</h2></div>
         </div>
       </section>
 

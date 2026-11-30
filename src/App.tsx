@@ -23,10 +23,10 @@ import { Role, User } from './types';
 
 const Screen: React.FC = () => {
   const { activeTab, currentUser } = useAuthStore();
+  if (activeTab === 'messages') return <ComingSoonMessages />;
   if (currentUser.role === 'HR' && !['members', 'departments', 'permissions'].includes(activeTab)) {
     return <MembersWorkload />;
   }
-  if (activeTab === 'messages') return <ComingSoonMessages />;
   if (activeTab === 'project-overview') return <PMOverview />;
   if (activeTab === 'people-overview') return <HROverview />;
   if (activeTab === 'projects') return <ProjectList />;

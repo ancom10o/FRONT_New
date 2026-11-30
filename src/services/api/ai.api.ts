@@ -31,6 +31,12 @@ export interface GenerateProjectPlanRequest {
   availableRoles?: string[];
 }
 
+export interface TaskRecommendationRequest { projectId: number | string; title: string; description?: string; workload?: string; }
+export interface TaskRecommendation {
+  criteria: { requiredSkills: string[]; preferredSkills: string[]; relatedExperience: string[]; languages: string[]; expectedLevel: string; needsConfirmation: boolean; confirmationReasons: string[] };
+  candidates: Array<{ userId: number; fullName: string; email: string; departmentName?: string; score: number; reasons: string[]; missingInformation: string[]; openTasks: number; currentLoadUnits: number; capacityUnits: number; projectedLoadUnits: number; exceedsCapacity: boolean }>;
+}
+
 interface BackendPlanResponse {
   projectName?: string;
   executiveSummary?: string;
@@ -53,6 +59,10 @@ interface BackendPlanResponse {
 }
 
 export const aiApi = {
+  recommendTaskAssignees: async (payload: TaskRecommendationRequest): Promise<TaskRecommendation> => {
+    const response = await apiClient.post<ApiResponse<TaskRecommendation>>('/ai/task-recommendations', payload, { timeout: 90000 });
+    return unwrapResponse(response.data);
+  },
   generateProjectPlan: async (payload: GenerateProjectPlanRequest): Promise<AiProjectPlan> => {
     const response = await apiClient.post<ApiResponse<BackendPlanResponse>>(
       '/ai/project-plan',

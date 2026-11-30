@@ -30,7 +30,6 @@
   }
 }
 
-/* Custom scrollbar matching modern SaaS */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

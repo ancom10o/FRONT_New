@@ -23,6 +23,7 @@ export const hrNavigation: NavItem[] = [
   { id: 'members', label: 'Nhân sự', description: 'Hồ sơ, tài khoản và phê duyệt', icon: Users },
   { id: 'departments', label: 'Phòng ban', description: 'Cơ cấu và quản lý bộ phận', icon: Building2 },
   { id: 'permissions', label: 'Phân quyền', description: 'Tài khoản và vai trò nhân sự', icon: ShieldCheck },
+  { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare },
 ];
 export const managerNavigation: NavItem[] = [
   { id: 'projects', label: 'Dự án', description: 'Dự án trong phạm vi của bạn', icon: FolderKanban },
@@ -30,15 +31,15 @@ export const managerNavigation: NavItem[] = [
   { id: 'manager-team', label: 'Nhân sự', description: 'Nhân sự thuộc phòng ban phụ trách', icon: Users },
   { id: 'gantt', label: 'Gantt', description: 'Kế hoạch và tiến độ dự án', icon: GanttChart },
   { id: 'calendar', label: 'Lịch', description: 'Deadline trong phạm vi được phép', icon: CalendarDays },
-  { id: 'messages', label: 'Tin nhắn', description: 'Tính năng sắp ra mắt', icon: MessageSquare },
+  { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare },
 ];
 export const employeeNavigation: NavItem[] = [
   { id: 'employee-projects', label: 'Dự án của tôi', description: 'Các dự án đang tham gia', icon: FolderKanban },
-  { id: 'tasks', label: 'Công việc', description: 'Công việc được giao hoặc theo dõi', icon: ListChecks },
-  { id: 'gantt', label: 'Gantt', description: 'Tiến độ các dự án được xem', icon: GanttChart },
+  { id: 'tasks', label: 'Công việc', description: 'Công việc được giao cho bạn', icon: ListChecks },
   { id: 'calendar', label: 'Lịch', description: 'Lịch công việc cá nhân', icon: CalendarDays },
+  { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare },
 ];
-export const messageNavigation: NavItem = { id: 'messages', label: 'Tin nhắn', description: 'Tính năng sắp ra mắt', icon: MessageSquare };
+export const messageNavigation: NavItem = { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare };
 export const adminMessageNavigation: NavItem[] = [messageNavigation];
 export const getDefaultTab = (role: Role, area: AdminArea = 'PROJECTS') => role === 'ADMIN'
   ? area === 'PROJECTS' ? 'project-overview' : area === 'PEOPLE' ? 'people-overview' : 'messages'

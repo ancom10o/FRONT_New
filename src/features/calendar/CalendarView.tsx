@@ -77,7 +77,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
     <div className="grid lg:grid-cols-[1fr_320px] gap-4">
       <div className="bg-white rounded-3xl border p-5">
         <div className="flex justify-between items-center mb-4">
-          <div><h2 className="font-bold flex gap-2 items-center"><CalendarIcon className="w-4 h-4 text-blue-600" />{managerId ? 'Lịch làm việc' : assigneeId ? 'Lịch cá nhân' : 'Lịch công việc'} - {monthLabel}</h2><p className="mt-1 text-[11px] text-slate-400">{managerId ? 'Deadline các dự án do bạn chủ trì.' : assigneeId ? 'Deadline của các công việc được giao cho bạn.' : 'Deadline của các công việc trong dự án.'}</p></div>
+          <div><h2 className="font-bold flex gap-2 items-center"><CalendarIcon className="w-4 h-4 text-blue-600" />{managerId ? 'Lịch làm việc' : assigneeId ? 'Lịch cá nhân' : 'Lịch công việc'} - {monthLabel}</h2></div>
           <div className="flex flex-wrap justify-end gap-2">
             <div className="flex rounded-xl bg-slate-100 p-0.5">
               <button type="button" aria-pressed={periodView === 'week'} className={`rounded-lg px-2.5 py-1.5 text-[11px] ${periodView === 'week' ? 'bg-white font-semibold text-blue-700 shadow-sm' : 'text-slate-500'}`} onClick={() => setPeriodView('week')}>Tuần</button>
@@ -88,7 +88,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
           </div>
         </div>
         {error && <div role="alert" className="mb-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
-        {managerId && <div className="mb-3 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[10px] text-amber-800">Lịch hiện hiển thị deadline task. Backend chưa cung cấp API lịch họp nhóm nên sự kiện họp chưa được tích hợp.</div>}
+        {managerId && <div className="mb-3 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[10px] text-amber-800">Lịch chỉ hiển thị hạn công việc, chưa hỗ trợ lịch họp.</div>}
         {isLoading && <div role="status" className="mb-3 text-xs text-slate-400">Đang tải lịch công việc...</div>}
         <div className="grid grid-cols-7 gap-2 text-xs">
           {['T2','T3','T4','T5','T6','T7','CN'].map((name) => <div key={name} className="text-center text-slate-400 font-semibold py-2">{name}</div>)}

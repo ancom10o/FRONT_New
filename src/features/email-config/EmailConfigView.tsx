@@ -76,7 +76,6 @@ export const EmailConfigView: React.FC = () => {
               <Mail className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs text-purple-600 font-semibold italic">Tab quản lý</span>
               <h2 className="text-xl font-black text-purple-900 tracking-tight">CẤU HÌNH EMAIL</h2>
             </div>
           </div>
@@ -116,15 +115,6 @@ export const EmailConfigView: React.FC = () => {
                 <th className="py-3 px-3">Nhắc trước 1 ngày</th>
                 <th className="py-3 px-3">Nhắc trong ngày</th>
                 <th className="py-3 px-4 text-left">Email nhận thông báo</th>
-              </tr>
-              <tr className="bg-purple-200/60 text-purple-900 text-[10px] italic divide-x divide-purple-300">
-                <td className="py-1">Chọn</td>
-                <td className="py-1">Điền</td>
-                <td className="py-1">Chọn</td>
-                <td className="py-1">Chọn</td>
-                <td className="py-1">Chọn</td>
-                <td className="py-1">Chọn</td>
-                <td className="py-1 px-4 text-left">Điền</td>
               </tr>
             </thead>
             <tbody className="divide-y divide-purple-100 bg-white">

@@ -114,6 +114,13 @@ const toBackendTask = (data: TaskUpdateData) => ({
 });
 
 export const taskApi = {
+  getMyTasks: async (): Promise<Task[]> => {
+    const response = await apiClient.get<ApiResponse<{ content?: BackendTask[] }>>('/tasks/my-tasks', {
+      params: { page: 0, size: 1000, sort: 'id,desc' },
+    });
+    return (unwrapResponse(response.data).content || []).map(mapTask);
+  },
+
   checkAssigneeCapacity: async (assigneeId: number, workload: NonNullable<TaskFormData['workload']>, excludeTaskId?: number | string): Promise<{ exceedsCapacity: boolean; message: string }> => {
     const response = await apiClient.get<ApiResponse<{ exceedsCapacity: boolean; message: string }>>('/tasks/capacity-check', {
       params: { assigneeId, workload, excludeTaskId },

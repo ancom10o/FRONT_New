@@ -72,9 +72,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
             <h2 className="mt-6 text-4xl font-bold leading-tight text-white xl:text-5xl">
               Một nơi để đội ngũ cùng tiến nhanh hơn.
             </h2>
-            <p className="mt-5 max-w-lg text-base leading-7 text-blue-100/90">
-              Theo dõi dự án, phân công công việc và kết nối mọi phòng ban trong một quy trình thống nhất.
-            </p>
             <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
               {['Quản lý dự án', 'Theo dõi tiến độ', 'Cập nhật tự động', 'Hiệu suất nhân sự'].map((item) => (
                 <div key={item} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.08] px-3.5 py-3 text-sm text-blue-50 backdrop-blur">
@@ -84,7 +81,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
               ))}
             </div>
           </div>
-          <p className="relative text-xs text-blue-200/70">Enterprise Work & Project Management Platform</p>
         </section>
 
         <section className="flex items-center justify-center bg-white/70 px-5 py-10 backdrop-blur-sm sm:px-10 lg:bg-white lg:px-12">
@@ -102,7 +98,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
                   <LockKeyhole className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight text-slate-900">Chào mừng trở lại</h1>
-                <p className="mt-2 text-sm text-slate-500">Đăng nhập để tiếp tục vào không gian làm việc.</p>
               </div>
 
               {error && (
@@ -214,9 +209,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
                 </div>
               )}
 
-              <p className="text-center text-xs leading-5 text-slate-400">
-                Phiên làm việc được bảo vệ bằng mã hóa và xác thực tài khoản.
-              </p>
             </form>
           </div>
         </section>

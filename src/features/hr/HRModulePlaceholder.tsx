@@ -10,8 +10,8 @@ export const HRModulePlaceholder: React.FC<HRModulePlaceholderProps> = ({ module
   const Icon = isAttendance ? CalendarCheck2 : Wallet;
   const title = isAttendance ? 'Chấm công' : 'Lương Công';
   const description = isAttendance
-    ? 'Chưa có API chấm công và đơn nghỉ phép trong backend. Khi API sẵn sàng, dữ liệu check-in và phê duyệt sẽ hiển thị tại đây.'
-    : 'Chưa có API bảng lương trong backend. Màn hình sẽ hiển thị dữ liệu lương và phúc lợi khi backend cung cấp API tương ứng.';
+    ? 'Chưa hỗ trợ chấm công và đơn nghỉ phép.'
+    : 'Chưa hỗ trợ tra cứu bảng lương.';
 
   return (
     <section className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm sm:p-12">
@@ -22,7 +22,7 @@ export const HRModulePlaceholder: React.FC<HRModulePlaceholderProps> = ({ module
         <h2 className="mt-4 text-base font-bold text-slate-800">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
         <span className="mt-5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
-          Đang chờ tích hợp API backend
+          Chưa khả dụng
         </span>
       </div>
     </section>

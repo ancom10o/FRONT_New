@@ -10,9 +10,6 @@ export const HRScorecard: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-sm font-bold text-slate-800">Bảng điểm nhân sự</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Mỗi dòng là một nhân sự với điểm đánh giá, tỷ lệ đúng hạn, trung bình độ trễ, trọng số & số lần bị trả về.
-          </p>
         </div>
         <span className="text-xs font-semibold px-2.5 py-1 bg-blue-50 text-blue-600 rounded-xl">
           {scorecards.length} nhân sự

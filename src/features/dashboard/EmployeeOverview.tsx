@@ -90,9 +90,6 @@ export const EmployeeOverview: React.FC = () => {
               Không gian làm việc của bạn
             </span>
             <h1 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">Xin chào, {firstName}!</h1>
-            <p className="mt-2 max-w-lg text-sm leading-6 text-blue-100">
-              Đây là tổng quan công việc bạn phụ trách hoặc tham gia với vai trò Follower.
-            </p>
           </div>
           <button
             type="button"
@@ -147,7 +144,6 @@ export const EmployeeOverview: React.FC = () => {
           <div className="px-6 py-12 text-center">
             <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold text-slate-700">Bạn đã hoàn thành mọi việc!</p>
-            <p className="mt-1 text-xs text-slate-400">Công việc mới được giao sẽ xuất hiện tại đây.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">

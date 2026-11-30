@@ -50,7 +50,7 @@ export const EmployeeProjects: React.FC = () => {
       <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><FolderKanban className="h-5 w-5" /></div>
-          <div><h2 className="text-sm font-bold text-slate-800">Dự án tham gia</h2><p className="mt-1 text-xs text-slate-400">Xem thông tin chung và công việc trong các dự án bạn là thành viên.</p></div>
+          <div><h2 className="text-sm font-bold text-slate-800">Dự án tham gia</h2></div>
         </div>
       </section>
 

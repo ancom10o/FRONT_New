@@ -36,7 +36,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({ onReload, title, subtitle,
 
   return (
     <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm sm:p-5">
-      {/* Title & Search / Action Row */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-blue-600">Trang làm việc</p>
@@ -74,7 +73,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({ onReload, title, subtitle,
         </div>}
       </div>
 
-      {/* Multi-Criteria Filter Controls */}
       {showFilters && <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-9">
         <div>
           <label className="block text-[11px] text-slate-400 font-medium mb-1">Từ ngày (Hạn chót)</label>
@@ -188,7 +186,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({ onReload, title, subtitle,
           </select>
         </div>
 
-        {/* Toggle switch for Chỉ quá hạn */}
         <div className="flex flex-col justify-end">
           <label className="inline-flex items-center gap-2 cursor-pointer pt-4">
             <input

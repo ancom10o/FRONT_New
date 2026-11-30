@@ -179,7 +179,7 @@ export const DepartmentManagement: React.FC = () => {
     <div className="space-y-4">
       <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-sm font-bold text-slate-800">Phòng ban</h2><p className="text-xs text-slate-400 mt-1">Cơ cấu tổ chức và nhân sự theo phòng ban</p></div>
+          <div><h2 className="text-sm font-bold text-slate-800">Phòng ban</h2></div>
           {canManageDepartments && <button onClick={openCreate} className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"><Plus className="w-4 h-4" />Thêm phòng ban</button>}
         </div>
         <label className="relative mt-4 block max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm phòng ban..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400" /></label>

@@ -25,7 +25,8 @@ type ProjectTab = 'overview' | 'kanban' | 'gantt' | 'history';
 
 export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project, onBack }) => {
   const { currentUser } = useAuthStore();
-  const [activeTab, setActiveTab] = useState<ProjectTab>('overview');
+  const isEmployeeView = currentUser.role === 'EMPLOYEE';
+  const [activeTab, setActiveTab] = useState<ProjectTab>(isEmployeeView ? 'kanban' : 'overview');
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -112,7 +113,9 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project, onB
     catch (error) { setTaskError(error instanceof Error ? error.message : 'Thao tác không thành công.'); }
   };
 
-  const tabs: Array<{ id: ProjectTab; label: string; icon: typeof LayoutDashboard }> = [
+  const tabs: Array<{ id: ProjectTab; label: string; icon: typeof LayoutDashboard }> = isEmployeeView ? [
+    { id: 'kanban', label: 'Kanban', icon: Columns3 },
+  ] : [
     { id: 'overview', label: 'Tổng quan dự án', icon: LayoutDashboard },
     { id: 'kanban', label: 'Kanban', icon: Columns3 },
     { id: 'gantt', label: 'Gantt', icon: GanttChart },

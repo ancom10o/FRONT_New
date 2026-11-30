@@ -112,7 +112,7 @@ export const ProjectList: React.FC = () => {
       {sectionTabs}
       <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-sm font-bold text-slate-800">{isManager ? 'Dự án của tôi' : 'Danh sách dự án'}</h2><p className="mt-1 text-xs text-slate-400">{isManager ? 'Các dự án bạn tham gia với vai trò Leader, Project Manager hoặc Member.' : 'Theo dõi trạng thái, thời gian và tiến độ dự án'}</p></div>
+          <div><h2 className="text-sm font-bold text-slate-800">{isManager ? 'Dự án của tôi' : 'Danh sách dự án'}</h2></div>
           {canCreateProject() && <button type="button" onClick={handleOpenCreate} className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"><Plus className="h-4 w-4" />Tạo dự án</button>}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">

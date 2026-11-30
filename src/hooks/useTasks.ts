@@ -4,7 +4,7 @@ import { taskApi } from '../services/api/task.api';
 import { TaskFormData } from '../schema/task.schema';
 import { ReassignFormData } from '../schema/reassign.schema';
 
-export const useGetTasks = (params?: Partial<GlobalFilterParams>) => {
+export const useGetTasks = (params?: Partial<GlobalFilterParams>, onlyMyAssignedTasks = false) => {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -13,14 +13,14 @@ export const useGetTasks = (params?: Partial<GlobalFilterParams>) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await taskApi.getTasks(params);
+      const data = onlyMyAssignedTasks ? await taskApi.getMyTasks() : await taskApi.getTasks(params);
       setTasks(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Lỗi khi tải công việc');
     } finally {
       setIsLoading(false);
     }
-  }, [params]);
+  }, [params, onlyMyAssignedTasks]);
 
   useEffect(() => {
     fetchTasks();

@@ -149,7 +149,6 @@ export const MessengerView: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-bold tracking-tight text-slate-900">Tin nhắn</h1>
-              <p className="mt-1 text-xs text-slate-400">Trò chuyện cùng đồng nghiệp</p>
             </div>
             <button type="button" onClick={() => searchInputRef.current?.focus()} aria-label="Tìm người để nhắn tin" className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition hover:bg-blue-100">
               <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -244,7 +243,6 @@ export const MessengerView: React.FC = () => {
                     <MessageCircle className="h-8 w-8" aria-hidden="true" />
                   </span>
                   <p className="mt-4 text-sm font-semibold text-slate-700">Gửi lời chào đầu tiên</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-400">Cuộc trò chuyện riêng giữa bạn và {selectedContact.name}.</p>
                 </div>
               ) : (
                 <div className="mt-auto space-y-3 pt-8">
