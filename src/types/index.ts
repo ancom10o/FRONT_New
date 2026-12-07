@@ -49,6 +49,9 @@ export interface Department {
 export type ProjectStatus = 'PLANNING' | 'ACTIVE' | 'FROZEN' | 'COMPLETED' | 'ARCHIVED';
 
 export interface Project {
+  pauseReason?: string;
+  completionStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  completionReason?: string;
   id: number | string;
   project_code?: string;
   projectCode?: string;
@@ -79,11 +82,12 @@ export interface Project {
 // ==========================================
 // 4. TASKS TABLE (Khớp TASKS trong DB)
 // ==========================================
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE';
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE' | 'CANCELLED';
 
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 export type TaskType = 'PLANNING' | 'DEVELOPMENT' | 'DESIGN' | 'MARKETING' | 'TESTING' | 'OTHER';
 export interface Task {
+  projectStatus?: string;
   id: number | string;
   project_id: number | string;
   projectId: number | string; // Alias

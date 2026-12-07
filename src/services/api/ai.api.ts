@@ -60,7 +60,7 @@ interface BackendPlanResponse {
 
 export const aiApi = {
   recommendTaskAssignees: async (payload: TaskRecommendationRequest): Promise<TaskRecommendation> => {
-    const response = await apiClient.post<ApiResponse<TaskRecommendation>>('/ai/task-recommendations', payload, { timeout: 90000 });
+    const response = await apiClient.post<ApiResponse<TaskRecommendation>>('/ai/task-recommendations', payload, { timeout: 120000 });
     return unwrapResponse(response.data);
   },
   generateProjectPlan: async (payload: GenerateProjectPlanRequest): Promise<AiProjectPlan> => {

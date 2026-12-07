@@ -4,7 +4,7 @@ import { Project, Task, TaskStatus } from '../../types';
 import { WorkSphereGantt, GanttScale } from '../../components/gantt/WorkSphereGantt';
 import { createGanttRange } from '../../components/gantt/ganttGeometry';
 import { useAuthStore } from '../../store/auth.store';
-import { mockCoreApi } from '../../mocks/mockApi';
+import { canManageProject } from './projectPermissions';
 import { RescheduleTaskModal } from '../timeline/RescheduleTaskModal';
 import { taskApi } from '../../services/api/task.api';
 
@@ -15,8 +15,8 @@ export const ProjectGantt: React.FC<Props> = ({ project, tasks, onOpenTask, onCh
   const currentUser = useAuthStore((state) => state.currentUser);
   const [scale, setScale] = useState<GanttScale>('week'); const [range, setRange] = useState(() => createGanttRange('week', utcToday()));
   const [search, setSearch] = useState(''); const [status, setStatus] = useState<'ALL' | TaskStatus>('ALL'); const [assignee, setAssignee] = useState('ALL'); const [scheduleTask, setScheduleTask] = useState<Task | null>(null);
-  const database = mockCoreApi.snapshot();
-  const canReschedule = (task: Task) => { if (currentUser.role === 'ADMIN' || ['REVIEW', 'DONE'].includes(task.status)) return false; const membership = database.projectMemberships.find((item) => Number(item.projectId) === Number(project.id) && Number(item.userId) === Number(currentUser.id) && !item.leftAt); return Number(project.leader_id ?? project.pmId) === Number(currentUser.id) || membership?.projectRole === 'PROJECT_MANAGER'; };
+  const canReschedule = (task: Task) => project.status !== 'FROZEN' && canManageProject(currentUser, project)
+    && (currentUser.role === 'ADMIN' || !['REVIEW', 'DONE', 'CANCELLED'].includes(task.status));
   const assignees = useMemo(() => Array.from(new Map(tasks.filter((task) => task.assigneeId).map((task) => [String(task.assigneeId), task.assigneeName || `User ${task.assigneeId}`])).entries()), [tasks]);
   const filtered = tasks.filter((task) => (!search.trim() || `${task.title} ${task.assigneeName || ''}`.toLowerCase().includes(search.toLowerCase())) && (status === 'ALL' || task.status === status) && (assignee === 'ALL' || String(task.assigneeId) === assignee));
   const changeScale = (next: GanttScale) => { setScale(next); setRange(createGanttRange(next, utcToday())); };

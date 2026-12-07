@@ -3,7 +3,6 @@ import { ArrowRight, FolderKanban } from 'lucide-react';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Project } from '../../types';
 import { projectApi } from '../../services/api/project.api';
-import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
 import { useAuthStore } from '../../store/auth.store';
 import { ProjectWorkspace } from './ProjectWorkspace';
 
@@ -20,17 +19,8 @@ export const EmployeeProjects: React.FC = () => {
     setError('');
     const loadProjects = async () => {
       try {
-        const allProjects = await projectApi.getProjects();
-        const memberships: ProjectMember[][] = [];
-        for (let index = 0; index < allProjects.length; index += 8) {
-          const batch = allProjects.slice(index, index + 8);
-          memberships.push(...await Promise.all(batch.map((project) => projectMemberApi.getMembers(project.id))));
-        }
-        if (!active) return;
-        const participatingIds = new Set(memberships.flat()
-          .filter((member) => String(member.userId) === String(currentUserId))
-          .map((member) => String(member.projectId)));
-        setProjects(allProjects.filter((project) => participatingIds.has(String(project.id))));
+        const joinedProjects = await projectApi.getProjects();
+        if (active) setProjects(joinedProjects);
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : 'Không thể tải danh sách dự án tham gia.');
       } finally {

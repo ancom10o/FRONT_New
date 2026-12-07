@@ -10,6 +10,12 @@ export interface ActivityLog {
 }
 
 export const activityLogApi = {
+  getForProject: async (projectId: number | string): Promise<ActivityLog[]> => {
+    const response = await apiClient.get<ApiResponse<ActivityLog[]>>('/activity-logs', {
+      params: { entityType: 'PROJECT', entityId: projectId },
+    });
+    return unwrapResponse(response.data);
+  },
   getForTask: async (taskId: number | string): Promise<ActivityLog[]> => {
     const response = await apiClient.get<ApiResponse<ActivityLog[]>>('/activity-logs', { params: { entityType: 'TASK', entityId: taskId } });
     return unwrapResponse(response.data) || [];

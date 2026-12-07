@@ -19,7 +19,7 @@ export const TaskList: React.FC = () => {
   const { currentUser } = useAuthStore();
   const isEmployee = currentUser.role === 'EMPLOYEE';
   const taskFilters = useMemo(() => filters, [filters]);
-  const { tasks, isLoading, refetch } = useGetTasks(taskFilters, isEmployee);
+  const { tasks, isLoading, refetch } = useGetTasks(taskFilters, isEmployee || currentUser.role === 'MANAGER');
   const { createTask } = useCreateTask();
   const { updateTask } = useUpdateTask();
   const { deleteTask } = useDeleteTask();
@@ -77,9 +77,7 @@ export const TaskList: React.FC = () => {
     refetch();
   };
 
-  const isProjectOperator = (_task: Task) => {
-    return currentUser.role === 'ADMIN' || currentUser.role === 'MANAGER';
-  };
+  const isProjectOperator = (task: Task) => currentUser.role === 'ADMIN' && task.projectStatus !== 'FROZEN';
   const getProgress = (task: Task) => task.progressPercent ?? task.progress_percent ?? 0;
   const formatDate = (value?: string) => {
     const date = String(value || '').slice(0, 10);
@@ -97,11 +95,11 @@ export const TaskList: React.FC = () => {
     <div className="bg-white/90 border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-800">{isEmployee ? 'Công việc của tôi' : 'Bảng công việc'}</h2>
+          <h2 className="text-sm font-bold text-slate-800">{isEmployee || currentUser.role === 'MANAGER' ? 'Công việc của tôi' : 'Bảng công việc'}</h2>
           <p className="text-xs text-slate-400 mt-0.5">Trạng thái và tiến độ lấy từ checklist/review; mở chi tiết để thao tác đúng workflow.</p>
         </div>
         <div className="flex items-center gap-2">
-          {(currentUser.role === 'ADMIN' || currentUser.role === 'MANAGER') && (
+          {currentUser.role === 'ADMIN' && (
             <button
               onClick={handleOpenCreate}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition"
@@ -150,8 +148,8 @@ export const TaskList: React.FC = () => {
         <EmptyState
           title={isEmployee ? 'Bạn chưa được giao công việc nào' : 'Không tìm thấy công việc'}
           description={isEmployee ? 'Các công việc được giao cho bạn sẽ xuất hiện tại đây.' : 'Vui lòng thử điều chỉnh lại bộ lọc.'}
-          actionText={currentUser.role === 'MANAGER' ? 'Giao việc mới' : undefined}
-          onAction={currentUser.role === 'MANAGER' ? handleOpenCreate : undefined}
+          actionText={undefined}
+          onAction={undefined}
         />
       ) : (
         <div className="overflow-x-auto">

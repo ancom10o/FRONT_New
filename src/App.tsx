@@ -10,7 +10,6 @@ import { TaskList } from './features/tasks/TaskList';
 import { ProjectList } from './features/projects/ProjectList';
 import { EmployeeProjects } from './features/projects/EmployeeProjects';
 import { MembersWorkload } from './features/members/MembersWorkload';
-import { ManagerTeam } from './features/members/ManagerTeam';
 import { AlertsView } from './features/alerts/AlertsView';
 import { CalendarView } from './features/calendar/CalendarView';
 import { ProjectTimelineView } from './features/timeline/ProjectTimelineView';
@@ -33,7 +32,7 @@ const Screen: React.FC = () => {
   if (activeTab === 'employee-projects') return <EmployeeProjects />;
   if (activeTab === 'tasks') return <TaskList />;
   if (activeTab === 'members') return <MembersWorkload />;
-  if (activeTab === 'manager-team') return <ManagerTeam />;
+  if (activeTab === 'manager-team') return <MembersWorkload />;
   if (activeTab === 'departments') return <DepartmentManagement />;
   if (activeTab === 'permissions') return <PermissionManagement />;
   if (activeTab === 'alerts') return <AlertsView />;
@@ -48,6 +47,8 @@ export const App: React.FC = () => {
   const [loggedIn, setLoggedIn] = useState(() => Boolean(localStorage.getItem('accessToken')));
   const [restoring, setRestoring] = useState(() => Boolean(localStorage.getItem('accessToken')));
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useEffect(() => { setMobileMenuOpen(false); }, [activeTab, loggedIn]);
   useEffect(() => {
     if (!localStorage.getItem('accessToken')) { setRestoring(false); return; }
     authApi.getCurrentUser().then(current => {
@@ -59,6 +60,6 @@ export const App: React.FC = () => {
   if (!loggedIn) return <LoginView onLoggedIn={() => setLoggedIn(true)} />;
   const logout = () => { localStorage.removeItem('accessToken'); setLoggedIn(false); };
   const isPortfolioGantt = activeTab === 'timeline' || activeTab === 'gantt';
-  return <div className="min-h-screen bg-[#f4f7fb] text-slate-800"><Sidebar collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} /><div className={`min-h-screen transition-all ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[272px]'}`}><Header onLogout={logout} onMenu={() => setCollapsed(value => !value)} /><main id="main-content" className={`mx-auto px-4 sm:px-7 ${isPortfolioGantt ? 'max-w-none py-4' : 'max-w-[1680px] py-6'}`}><PageHeader /><Screen /></main></div></div>;
+  return <div className="min-h-screen bg-[#f4f7fb] text-slate-800"><Sidebar collapsed={collapsed} mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} onToggle={() => setCollapsed(value => !value)} /><div className={`min-h-screen transition-all ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[272px]'}`}><Header onLogout={logout} menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(value => !value)} /><main id="main-content" className={`mx-auto px-4 sm:px-7 ${activeTab === 'messages' ? 'flex h-[calc(100dvh-80px)] min-h-0 max-w-[1680px] flex-col overflow-hidden py-4' : isPortfolioGantt ? 'max-w-none py-4' : 'max-w-[1680px] py-6'}`}><PageHeader /><Screen /></main></div></div>;
 };
 export default App;

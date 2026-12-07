@@ -25,6 +25,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
           Chờ duyệt
         </span>
       );
+    case 'CANCELLED':
+      return <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Đã hủy</span>;
     case 'TODO':
     default:
       return (

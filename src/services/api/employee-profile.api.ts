@@ -48,6 +48,10 @@ export interface CvExtraction {
 }
 
 export const employeeProfileApi = {
+  updateMyAvatar: async (avatarDataUrl: string): Promise<EmployeeProfile> => {
+    const response = await apiClient.put<ApiResponse<EmployeeProfile>>('/employee-profiles/me/avatar', { avatarDataUrl });
+    return unwrapResponse(response.data);
+  },
   getByUserId: async (userId: number | string): Promise<EmployeeProfile> => {
     const response = await apiClient.get<ApiResponse<EmployeeProfile>>(`/employee-profiles/${userId}`);
     return unwrapResponse(response.data);

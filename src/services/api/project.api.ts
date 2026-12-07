@@ -10,6 +10,9 @@ interface BackendProject {
   leaderId?: number;
   leaderName?: string;
   status?: string;
+  pauseReason?: string | null;
+  completionStatus?: Project['completionStatus'];
+  completionReason?: string | null;
   startDate?: string;
   endDate?: string;
   memberCount?: number;
@@ -36,7 +39,11 @@ const mapProject = (project: BackendProject): Project => ({
   endDate: project.endDate || '',
   progress_percent: project.progressPercentage ?? 0,
   progressPercent: project.progressPercentage ?? 0,
-  status: (project.status || 'PLANNING') as ProjectStatus,
+  status: (project.status === 'IN_PROGRESS' ? 'ACTIVE'
+    : project.status === 'CLOSED' ? 'COMPLETED' : project.status || 'PLANNING') as ProjectStatus,
+  pauseReason: project.pauseReason ?? undefined,
+  completionStatus: project.completionStatus ?? undefined,
+  completionReason: project.completionReason ?? undefined,
   total_tasks: project.totalTasks ?? 0,
   totalTasks: project.totalTasks ?? 0,
   completed_tasks: project.completedTasks ?? 0,
@@ -89,6 +96,28 @@ export const projectApi = {
   deleteProject: async (id: number | string): Promise<{ success: boolean }> => {
     await apiClient.delete(`/projects/${id}`);
     return { success: true };
+  },
+
+  pauseProject: async (id: number | string, reason: string): Promise<Project> => {
+    const response = await apiClient.patch<ApiResponse<BackendProject>>(`/projects/${id}/pause`, { reason });
+    return mapProject(unwrapResponse(response.data));
+  },
+
+  resumeProject: async (id: number | string): Promise<Project> => {
+    const response = await apiClient.patch<ApiResponse<BackendProject>>(`/projects/${id}/resume`);
+    return mapProject(unwrapResponse(response.data));
+  },
+
+  requestCompletion: async (id: number | string): Promise<Project> => {
+    const response = await apiClient.post<ApiResponse<BackendProject>>(`/projects/${id}/completion-request`);
+    return mapProject(unwrapResponse(response.data));
+  },
+
+  decideCompletion: async (id: number | string, approved: boolean, reason?: string): Promise<Project> => {
+    const response = await apiClient.patch<ApiResponse<BackendProject>>(
+      `/projects/${id}/completion-request`, { reason }, { params: { approved } },
+    );
+    return mapProject(unwrapResponse(response.data));
   },
 
   closeProject: async (id: number | string): Promise<Project> => {

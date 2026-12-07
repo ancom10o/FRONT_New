@@ -33,7 +33,7 @@ export const PMOverview: React.FC = () => {
     return () => { active = false; };
   }, []);
 
-  const pendingCompletion = projects.filter(item => item.status === 'PLANNING' || item.status === 'ACTIVE');
+  const pendingCompletion = projects.filter(item => item.completionStatus === 'PENDING');
   const reviewTasks = tasks.filter(task => task.status === 'REVIEW');
   const overdueTasks = tasks.filter(task => task.status !== 'DONE' && dateOnly(task.deadline || task.dueDate) < todayKey());
   const activeProjects = projects.filter(project => project.status === 'ACTIVE');

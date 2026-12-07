@@ -6,6 +6,7 @@ export interface TaskAttachment {
   entityId: number;
   fileName: string;
   fileSize?: number;
+  uploadedById?: number;
   uploadedByName?: string;
   createdAt?: string;
 }

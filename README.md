@@ -30,7 +30,7 @@ VITE_USE_MOCK_API=false
 
 > **Chi tiết các đường dẫn kết nối trong code:**
 > - File cấu hình kết nối Axios: [src/services/api/client.ts](file:///c:/Users/hocha/OneDrive/Documents/Desktop/nam%204/doan_fe/FRONT_New/src/services/api/client.ts)
->   - Đọc `import.meta.env.VITE_API_BASE_URL` (nếu không có sẽ mặc định về `http://localhost:8080/api`).
+>   - Đọc `import.meta.env.VITE_API_BASE_URL` (nếu không có sẽ dùng `/api` cùng origin. Vite dev và preview chuyển tiếp đường dẫn này tới backend cổng 8080).
 >   - Gắn `Authorization: Bearer <accessToken>` tự động vào từng request khi người dùng đã đăng nhập.
 > - Các file gọi endpoint tương ứng trong [src/services/api/](file:///c:/Users/hocha/OneDrive/Documents/Desktop/nam%204/doan_fe/FRONT_New/src/services/api):
 >   - **Auth**: `/api/auth/login`, `/api/auth/me` (`auth.api.ts`)

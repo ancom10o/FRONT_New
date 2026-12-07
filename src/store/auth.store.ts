@@ -62,7 +62,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   canCreateProject: () => {
     const role = get().currentUser.role;
-    return role === 'ADMIN';
+    return role === 'ADMIN' || role === 'MANAGER';
   },
 
   canEditProject: () => {

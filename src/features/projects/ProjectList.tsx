@@ -13,7 +13,7 @@ import { ProjectWorkspace } from './ProjectWorkspace';
 const projectStatusLabels: Record<ProjectStatus, string> = {
   PLANNING: 'Đang lên kế hoạch',
   ACTIVE: 'Đang thực hiện',
-  FROZEN: 'Tạm khóa',
+  FROZEN: 'Tạm dừng',
   COMPLETED: 'Hoàn thành',
   ARCHIVED: 'Lưu trữ',
 };
@@ -100,6 +100,7 @@ export const ProjectList: React.FC = () => {
         <ProjectFormModal
           isOpen
           presentation="page"
+          fixedLeader={isManager ? currentUser : undefined}
           onClose={() => setActiveSection('list')}
           onSubmitSuccess={handleSaveProject}
         />
@@ -121,7 +122,7 @@ export const ProjectList: React.FC = () => {
             ['Đang lên kế hoạch', managedProjects.filter((project) => project.status === 'PLANNING').length, 'bg-slate-50 text-slate-700'],
             ['Đang thực hiện', managedProjects.filter((project) => project.status === 'ACTIVE').length, 'bg-blue-50 text-blue-700'],
             ['Hoàn thành', managedProjects.filter((project) => project.status === 'COMPLETED').length, 'bg-emerald-50 text-emerald-700'],
-            ['Tạm khóa / lưu trữ', managedProjects.filter((project) => project.status === 'FROZEN' || project.status === 'ARCHIVED').length, 'bg-amber-50 text-amber-700'],
+            ['Tạm dừng', managedProjects.filter((project) => project.status === 'FROZEN').length, 'bg-amber-50 text-amber-700'],
           ].map(([label, value, style]) => <div key={String(label)} className={`rounded-2xl p-3 ${style}`}><div className="text-xl font-bold">{value as number}</div><div className="mt-1 text-[10px] opacity-75">{String(label)}</div></div>)}
         </div>
       </section>
@@ -139,7 +140,7 @@ export const ProjectList: React.FC = () => {
           </div>
         </div>
         {isLoading ? <SkeletonTable rows={4} cols={6} /> : displayedProjects.length === 0 ? (
-          <EmptyState title={isManager ? (managedProjects.length ? 'Không tìm thấy dự án phù hợp' : 'Bạn chưa chủ trì dự án nào') : 'Chưa có dự án'} description={isManager ? (managedProjects.length ? 'Thử từ khóa hoặc trạng thái khác.' : 'Các dự án do bạn chủ trì sẽ xuất hiện tại đây.') : 'Tạo dự án mới để bắt đầu theo dõi tiến độ.'} actionText={canCreateProject() && !isManager ? 'Tạo dự án' : undefined} onAction={canCreateProject() && !isManager ? handleOpenCreate : undefined} />
+          <EmptyState title={isManager ? (managedProjects.length ? 'Không tìm thấy dự án phù hợp' : 'Bạn chưa có dự án') : 'Chưa có dự án'} description={isManager ? (managedProjects.length ? 'Thử từ khóa hoặc trạng thái khác.' : 'Dự án bạn chủ trì hoặc tham gia sẽ xuất hiện tại đây.') : 'Tạo dự án mới để bắt đầu theo dõi tiến độ.'} actionText={canCreateProject() ? 'Tạo dự án' : undefined} onAction={canCreateProject() ? handleOpenCreate : undefined} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-xs">

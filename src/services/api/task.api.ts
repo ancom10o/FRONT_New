@@ -9,6 +9,7 @@ interface BackendTask {
   projectId: number;
   project_id?: number;
   projectName?: string;
+  projectStatus?: string;
   title: string;
   description?: string;
   workload?: 'LOW' | 'MEDIUM' | 'HIGH';
@@ -34,7 +35,7 @@ interface BackendTask {
 }
 
 const overdueDaysFromDeadline = (deadline: string | undefined, status: TaskStatus): number => {
-  if (!deadline || status === 'DONE') return 0;
+  if (!deadline || status === 'DONE' || status === 'CANCELLED') return 0;
   const dateOnly = deadline.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOnly)) return 0;
   const dueAt = new Date(`${dateOnly}T23:59:59`).getTime();
@@ -58,6 +59,7 @@ const mapTask = (task: BackendTask): Task => {
     projectId: task.projectId ?? task.project_id,
     project_name: task.projectName,
     projectName: task.projectName,
+    projectStatus: task.projectStatus,
     title: task.title,
     description: task.description || '',
     workload: task.workload,
@@ -114,6 +116,14 @@ const toBackendTask = (data: TaskUpdateData) => ({
 });
 
 export const taskApi = {
+  getTaskById: async (taskId: number | string): Promise<Task> => {
+    const response = await apiClient.get<ApiResponse<BackendTask>>(`/tasks/${taskId}`);
+    return unwrapTask(response.data);
+  },
+  getDepartmentTasks: async (): Promise<Task[]> => {
+    const response = await apiClient.get<ApiResponse<BackendTask[]>>('/tasks/department');
+    return unwrapResponse(response.data).map(mapTask);
+  },
   getMyTasks: async (): Promise<Task[]> => {
     const response = await apiClient.get<ApiResponse<{ content?: BackendTask[] }>>('/tasks/my-tasks', {
       params: { page: 0, size: 1000, sort: 'id,desc' },
@@ -135,18 +145,18 @@ export const taskApi = {
     let projectIds = requestedProjectId ? [requestedProjectId] : [];
 
     if (!requestedProjectId) {
-      const projectsResponse = await apiClient.get<ApiResponse<{ content?: Array<{ id: number }> }>>('/projects', {
+      const projectsResponse = await apiClient.get<ApiResponse<{ content?: Array<{ id: number }> } | Array<{ id: number }>>>('/projects', {
         params: { page: 0, size: 1000, sort: 'id,desc' },
       });
       const projectsData = unwrapResponse(projectsResponse.data);
-      projectIds = projectsData.content?.map((project) => project.id) || [];
+      projectIds = (Array.isArray(projectsData) ? projectsData : projectsData.content ?? []).map((project) => project.id);
     }
 
     const responses = await Promise.all(projectIds.map((projectId) =>
       apiClient.get<ApiResponse<{ content?: BackendTask[] } | BackendTask[]>>('/tasks', {
         params: {
           projectId,
-          status: params?.status && params.status !== 'ALL' ? params.status : undefined,
+          status: params?.status && params.status !== 'ALL' ? (params.status === 'DONE' ? 'COMPLETED' : params.status) : undefined,
           listOnly: true,
           page: 0,
           size: 1000,
