@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+const isCalendarDate = (value: string) => {
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+
 export const taskSchema = z.object({
   title: z
     .string({ required_error: 'Tiêu đề công việc không được để trống' })
@@ -25,10 +30,12 @@ export const taskSchema = z.object({
   }),
   startDate: z
     .string({ required_error: 'Ngày bắt đầu không được để trống' })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày bắt đầu hợp lệ'),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày bắt đầu hợp lệ')
+    .refine(isCalendarDate, 'Ngày bắt đầu không tồn tại trong lịch'),
   dueDate: z
     .string({ required_error: 'Hạn chót không được để trống' })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn hạn hoàn thành hợp lệ'),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn hạn hoàn thành hợp lệ')
+    .refine(isCalendarDate, 'Hạn hoàn thành không tồn tại trong lịch'),
 }).refine((data) => data.startDate <= data.dueDate, {
   message: 'Ngày bắt đầu không được sau hạn chót',
   path: ['startDate'],

@@ -1,10 +1,13 @@
+import { displayLabel } from '../../components/common/displayLabel';
 import React from 'react';
 import { useGetHRScorecards } from '../../hooks/useHR';
 import { SkeletonTable } from '../../components/common/SkeletonTable';
 
 export const HRScorecard: React.FC = () => {
-  const { scorecards, isLoading } = useGetHRScorecards();
+  const { scorecards, isLoading, error, refetch } = useGetHRScorecards();
 
+  if (error) return <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button onClick={() => void refetch()} className="ml-3 text-blue-700">Thử lại</button></div>;
+  if (!isLoading && !scorecards.length) return <div role="status" className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Chưa có dữ liệu phù hợp để hiển thị.</div>;
   return (
     <div className="bg-white/90 backdrop-blur-md border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4">
       <div className="flex items-center justify-between">
@@ -42,7 +45,7 @@ export const HRScorecard: React.FC = () => {
                     <div className="text-[11px] text-slate-400">{item.userEmail}</div>
                   </td>
                   <td className="py-3.5 pr-3 text-slate-600 font-medium">{item.departmentName}</td>
-                  <td className="py-3.5 pr-3 text-slate-500">{item.roleName}</td>
+                  <td className="py-3.5 pr-3 text-slate-500">{displayLabel(item.roleName)}</td>
                   <td className="py-3.5 text-center font-semibold text-slate-700">{item.totalTasks}</td>
                   <td className="py-3.5 text-center font-semibold text-slate-700">{item.completedTasks}</td>
                   <td className="py-3.5 text-center font-semibold text-emerald-600">

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const projectDate = (label: string) => z
   .string({ required_error: `Vui lòng chọn ${label.toLowerCase()}` })
-  .regex(/^\d{4}-\d{2}-\d{2}$/, `Định dạng ${label.toLowerCase()} không hợp lệ (YYYY-MM-DD)`)
+  .regex(/^\d{4}-\d{2}-\d{2}$/, `Vui lòng chọn ${label.toLowerCase()} hợp lệ`)
   .refine((value) => {
     const [year, month, day] = value.split('-').map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
@@ -22,8 +22,8 @@ export const projectSchema = z
       .optional()
       .default(''),
     leaderId: z
-      .string({ required_error: 'Vui lòng chọn Project Leader' })
-      .min(1, 'Vui lòng chọn Project Leader'),
+      .string({ required_error: 'Vui lòng chọn chủ trì dự án' })
+      .min(1, 'Vui lòng chọn chủ trì dự án'),
     startDate: projectDate('Ngày bắt đầu'),
     endDate: projectDate('Ngày kết thúc'),
   })

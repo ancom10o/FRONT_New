@@ -1,3 +1,4 @@
+import { finiteNumber } from '../../components/common/displayLabel';
 import { apiClient, ApiResponse, unwrapResponse } from './client';
 import { Task, TaskStatus, GlobalFilterParams } from '../../types';
 import { TaskFormData } from '../../schema/task.schema';
@@ -52,7 +53,7 @@ const mapTask = (task: BackendTask): Task => {
       ? rawTaskType as Task['taskType']
       : 'OTHER';
   const calculatedOverdueDays = overdueDaysFromDeadline(task.deadline, status);
-  const overdueDays = Math.max(task.overdueDays ?? (task.overdue ? 1 : 0), calculatedOverdueDays);
+  const overdueDays = Math.max(finiteNumber(task.overdueDays, task.overdue ? 1 : 0), calculatedOverdueDays);
   return {
     id: task.id,
     project_id: task.projectId ?? task.project_id,
@@ -72,17 +73,17 @@ const mapTask = (task: BackendTask): Task => {
     isImportant: priority === 'HIGH' || priority === 'URGENT',
     is_urgent: priority === 'URGENT',
     isUrgent: priority === 'URGENT',
-    progress_percent: task.progressPercent ?? task.progress_percent ?? (status === 'DONE' ? 100 : 0),
-    progressPercent: task.progressPercent ?? task.progress_percent ?? (status === 'DONE' ? 100 : 0),
+    progress_percent: Math.max(0, Math.min(100, finiteNumber(task.progressPercent ?? task.progress_percent, status === 'DONE' ? 100 : 0))),
+    progressPercent: Math.max(0, Math.min(100, finiteNumber(task.progressPercent ?? task.progress_percent, status === 'DONE' ? 100 : 0))),
     assignee_id: task.assigneeId ?? 0,
     assigneeId: task.assigneeId ?? 0,
     assignee_name: task.assigneeName,
     assigneeName: task.assigneeName,
     follower_ids: task.followers?.map((user) => user.id) || [],
     followerIds: task.followers?.map((user) => String(user.id)) || [],
-    followerNames: task.followers?.map((user) => user.fullName || `User ${user.id}`) || [],
+    followerNames: task.followers?.map((user) => user.fullName || 'Thành viên dự án') || [],
     dependencyIds: task.dependencies?.map((dependency) => String(dependency.id)) || [],
-    dependencyTitles: task.dependencies?.map((dependency) => dependency.title || `Task #${dependency.id}`) || [],
+    dependencyTitles: task.dependencies?.map((dependency) => dependency.title || 'Công việc liên quan') || [],
     createdByName: task.createdByName,
     start_date: task.startDate || task.start_date,
     startDate: task.startDate || task.start_date,
@@ -259,7 +260,7 @@ export const taskApi = {
     const response = await apiClient.put<ApiResponse<BackendTask>>(`/tasks/${id}`, toBackendTask(data));
     const updated = unwrapTask(response.data);
     if (data.workload && updated.workload !== data.workload) {
-      throw new Error('Không thể cập nhật khối lượng: máy chủ chưa hỗ trợ hoặc chưa lưu trường này. Các thông tin khác có thể đã được lưu.');
+      throw new Error('Khối lượng chưa được lưu đầy đủ. Vui lòng tải lại công việc để kiểm tra trước khi chỉnh sửa tiếp.');
     }
     return updated;
   },

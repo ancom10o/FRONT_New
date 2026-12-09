@@ -28,11 +28,12 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
     case 'CANCELLED':
       return <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Đã hủy</span>;
     case 'TODO':
-    default:
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
           Chưa bắt đầu
         </span>
       );
+    default:
+      return <span className="text-xs text-slate-500">Chưa xác định</span>;
   }
 };

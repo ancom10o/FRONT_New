@@ -92,13 +92,7 @@
   .project-overview > section:nth-child(3) > div:last-child {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .project-overview > div:last-of-type > section:first-child > div:first-child > button {
-    font-size: 0;
-  }
-  .project-overview > div:last-of-type > section:first-child > div:first-child > button::after {
-    content: 'Thêm nhân sự →';
-    font-size: 10px;
-  }
+
 }
 /* Làm nổi bật kết quả tìm kiếm nhân sự trong popup thêm thành viên */
 .member-results button b {
@@ -119,16 +113,6 @@
 .project-overview .max-h-80::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 999px;
-}
-.member-picker > .flex.gap-2:has(> select:first-child) > select {
-  display: none;
-}
-.member-picker > .flex.gap-2:has(> select:first-child) {
-  justify-content: center;
-}
-.member-picker > .flex.gap-2:has(> select:first-child) > button {
-  min-width: 9rem;
-  gap: .35rem;
 }
 
 .popup-panel {

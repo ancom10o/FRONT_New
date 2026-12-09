@@ -12,7 +12,7 @@ import type {
   TaskFollower,
   TaskPriority,
   TaskStatus,
-} from '../types';
+} from '../../src/types';
 
 const STORAGE_KEY = 'hrm-p0-mock-database-v1';
 const TOKEN_PREFIX = 'mock-user-';

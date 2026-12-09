@@ -5,7 +5,7 @@ import { addUtcDays, calculateBarGeometry, createUtcWeekGroups, differenceInUtcD
 
 export type GanttScale = 'day' | 'week' | 'month';
 export type GanttMode = 'portfolio' | 'project';
-interface Props { mode: GanttMode; projects: Project[]; tasks: Task[]; scale: GanttScale; rangeStart: Date; rangeEnd: Date; collapsedProjects: Set<string>; onToggleProject: (id: string) => void; onOpenProject: (project: Project) => void; onOpenTask: (task: Task) => void; onRescheduleTask?: (task: Task) => void; canReschedule?: (task: Task) => boolean; }
+interface Props { mode: GanttMode; projects: Project[]; tasks: Task[]; scale: GanttScale; rangeStart: Date; rangeEnd: Date; focusDate?: Date; collapsedProjects: Set<string>; onToggleProject: (id: string) => void; onOpenProject: (project: Project) => void; onOpenTask: (task: Task) => void; onRescheduleTask?: (task: Task) => void; canReschedule?: (task: Task) => boolean; }
 
 const TASK_ROW_HEIGHT = 60;
 const PROJECT_ROW_HEIGHT = 54;
@@ -21,7 +21,7 @@ const dateVi = (value?: string) => { const date = parseDateKeyUtc(value); return
 const shortDate = (date: Date) => `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 type HeaderTick = { key: string; label: string; left: number; width: number };
 
-const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scale, rangeStart, rangeEnd, collapsedProjects, onToggleProject, onOpenProject, onOpenTask, onRescheduleTask, canReschedule }) => {
+const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scale, rangeStart, rangeEnd, focusDate, collapsedProjects, onToggleProject, onOpenProject, onOpenTask, onRescheduleTask, canReschedule }) => {
   const listWidth = mode === 'portfolio' ? 300 : 330;
   const scrollRef = useRef<HTMLDivElement>(null);
   const horizontalScrollRef = useRef<HTMLDivElement>(null);
@@ -34,8 +34,6 @@ const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scal
     tasks.forEach((task) => { const id = String(task.projectId ?? task.project_id); byProject.set(id, [...(byProject.get(id) ?? []), task]); });
     return projects.map((project) => ({ project, tasks: byProject.get(String(project.id)) ?? [] }));
   }, [projects, tasks]);
-  const visibleRows = useMemo(() => projectGroups.reduce((count, group) => count + (mode === 'portfolio' ? 1 : 0) + (collapsedProjects.has(String(group.project.id)) ? 0 : group.tasks.length), 0), [collapsedProjects, mode, projectGroups]);
-  const naturalHeight = HEADER_HEIGHT + visibleRows * TASK_ROW_HEIGHT + 2;
   const x = (date: Date) => differenceInUtcDays(date, rangeStart) * pixelsPerDay;
 
   const { primaryTicks, secondaryTicks } = useMemo(() => {
@@ -61,10 +59,18 @@ const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scal
   const gridStep = scale === 'month' ? pixelsPerDay * 7 : pixelsPerDay;
   const grid = `repeating-linear-gradient(to right, transparent 0, transparent ${gridStep - 1}px, #e7ebf1 ${gridStep - 1}px, #e7ebf1 ${gridStep}px)`;
   const today = parseDateKeyUtc(new Date().toISOString()); const todayLeft = today ? x(today) : -1;
-  useEffect(() => { scrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [rangeStart, scale]);
+  useEffect(() => {
+    const viewport = scrollRef.current;
+    if (!viewport) return;
+    const focusLeft = focusDate ? listWidth + Math.max(0, differenceInUtcDays(focusDate, rangeStart)) * pixelsPerDay : 0;
+    const projectStart = mode === 'project' ? parseDateKeyUtc(projects[0]?.startDate || projects[0]?.start_date) : null;
+    const target = focusDate && (!projectStart || focusDate > projectStart)
+      ? Math.max(0, focusLeft - viewport.clientWidth * 0.45) : 0;
+    viewport.scrollLeft = target;
+    if (horizontalScrollRef.current) horizontalScrollRef.current.scrollLeft = viewport.scrollLeft;
+  }, [focusDate, listWidth, mode, pixelsPerDay, projects, rangeStart]);
 
-  const viewportHeight = `min(calc(100dvh - 250px), ${Math.max(300, naturalHeight)}px)`;
-  return <div className={`min-w-0 ${mode === 'portfolio' ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col">
     <div
       ref={horizontalScrollRef}
       onScroll={(event) => { if (scrollRef.current) scrollRef.current.scrollLeft = event.currentTarget.scrollLeft; }}
@@ -76,8 +82,8 @@ const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scal
     <div
       ref={scrollRef}
       onScroll={(event) => { if (horizontalScrollRef.current) horizontalScrollRef.current.scrollLeft = event.currentTarget.scrollLeft; }}
-      className={`relative overflow-x-hidden overflow-y-auto rounded-b-2xl border border-slate-200 bg-white overscroll-contain ${mode === 'portfolio' ? 'min-h-0 flex-1' : ''}`}
-      style={{ height: mode === 'portfolio' ? undefined : viewportHeight, scrollbarGutter: 'stable', contain: 'layout paint' }}
+      className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-b-2xl border border-slate-200 bg-white overscroll-contain"
+      style={{ scrollbarGutter: 'stable', contain: 'layout paint' }}
     >
     <div className="min-w-max" style={{ width: listWidth + timelineWidth }}>
       <div className="sticky top-0 z-30 grid border-b border-slate-200 bg-white" style={{ gridTemplateColumns: `${listWidth}px ${timelineWidth}px`, height: HEADER_HEIGHT }}>

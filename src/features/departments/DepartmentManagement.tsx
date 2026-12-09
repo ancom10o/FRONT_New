@@ -1,3 +1,5 @@
+import { useDialog } from '../../hooks/useDialog';
+import { displayLabel } from '../../components/common/displayLabel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Building2, Edit2, Mail, Plus, Search, Trash2, UserRound, X } from 'lucide-react';
 import { departmentApi } from '../../services/api/department.api';
@@ -22,6 +24,7 @@ export const DepartmentManagement: React.FC = () => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
 
+  const dialogRef = useDialog<HTMLFormElement>(isFormOpen && !selectedDepartment, () => { if (!isSaving) closeForm(); });
   const loadData = async () => {
     setLoading(true);
     setError('');
@@ -164,7 +167,7 @@ export const DepartmentManagement: React.FC = () => {
                 <div className="grid gap-2 text-right sm:grid-cols-3 sm:gap-6">
 
                   <div><div className="text-[10px] text-slate-400">Chuyên môn (CV)</div><div className="mt-1 text-xs font-medium text-slate-700">{user.specialization || '—'}</div></div>
-                  <div><div className="text-[10px] text-slate-400">Vai trò hệ thống / trạng thái</div><div className="mt-1 text-xs font-medium text-slate-700">{(user.system_role || user.role).replace(/_/g, ' ')} · Tài khoản hoạt động</div></div>
+                  <div><div className="text-[10px] text-slate-400">Vai trò</div><div className="mt-1 text-xs font-medium text-slate-700">{displayLabel(user.system_role || user.role)} · Tài khoản hoạt động</div></div>
                 </div>
               </div>
             ))}
@@ -233,7 +236,7 @@ export const DepartmentManagement: React.FC = () => {
 
       {isFormOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onMouseDown={closeForm}>
-          <form onSubmit={saveDepartment} onMouseDown={(event) => event.stopPropagation()} className="popup-panel w-full max-w-lg bg-white rounded-3xl p-5 shadow-xl space-y-4">
+          <form ref={dialogRef} role="dialog" aria-modal="true" aria-label="Thông tin phòng ban" onSubmit={saveDepartment} onMouseDown={(event) => event.stopPropagation()} className="popup-panel w-full max-w-lg bg-white rounded-3xl p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">{editing ? 'Cập nhật phòng ban' : 'Thêm phòng ban'}</h3><button type="button" onClick={closeForm} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-4 h-4" /></button></div>
             <div className="popup-body space-y-4">
             <label className="block text-xs text-slate-500">Tên phòng ban<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:border-blue-400" /></label>

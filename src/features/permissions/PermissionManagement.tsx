@@ -8,7 +8,7 @@ import { useFilterStore } from '../../store/filter.store';
 
 const roles: Array<{ value: Role; label: string; description: string }> = [
   { value: 'ADMIN', label: 'Quản trị viên', description: 'Toàn quyền quản trị hệ thống' },
-  { value: 'HR', label: 'Quản lý nhân sự (HR)', description: 'Quản lý tài khoản, hồ sơ, phòng ban và yêu cầu nhân sự; không xem theo dõi hiệu suất hoặc cấp vai trò Admin' },
+  { value: 'HR', label: 'Quản lý nhân sự', description: 'Quản lý tài khoản, hồ sơ, phòng ban và yêu cầu nhân sự; không xem theo dõi hiệu suất hoặc cấp vai trò quản trị viên' },
   { value: 'MANAGER', label: 'Quản lý', description: 'Quản lý dự án, công việc và nhân sự; vai trò phụ trách được gán riêng theo từng dự án' },
   { value: 'EMPLOYEE', label: 'Nhân viên', description: 'Thực hiện và cập nhật công việc được giao' },
 ];
@@ -23,9 +23,11 @@ export const PermissionManagement: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [savingId, setSavingId] = useState<number | string | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [success, setSuccess] = useState('');
 
   const loadData = async () => {
+    setLoading(true);
     try {
       const [userData, departmentData] = await Promise.all([userApi.getUsers(), departmentApi.getDepartments()]);
       setUsers(userData);
@@ -33,7 +35,7 @@ export const PermissionManagement: React.FC = () => {
       setError('');
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Không thể tải dữ liệu phân quyền');
-    }
+    } finally { setLoading(false); }
   };
 
   useEffect(() => {
@@ -50,6 +52,8 @@ export const PermissionManagement: React.FC = () => {
   }), [users, search, roleFilter]);
 
   const updateRole = async (user: User, role: Role) => {
+    if (savingId !== null) return;
+    if (!window.confirm(`Đổi vai trò của ${user.full_name || user.name} thành ${roles.find(item => item.value === role)?.label || 'vai trò đã chọn'}?`)) return;
     setSavingId(user.id);
     setError('');
     setSuccess('');
@@ -81,7 +85,7 @@ export const PermissionManagement: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><ShieldCheck className="w-5 h-5" /></div>
-          <div><h2 className="text-sm font-bold text-slate-800">Quản lý vai trò người dùng</h2><p className="text-xs text-slate-400 mt-1">HR có thể quản lý vai trò nhân sự nhưng không thể cấp hoặc thay đổi vai trò Admin.</p></div>
+          <div><h2 className="text-sm font-bold text-slate-800">Quản lý vai trò người dùng</h2><p className="text-xs text-slate-400 mt-1">Bộ phận nhân sự có thể quản lý vai trò nhân sự nhưng không thể cấp hoặc thay đổi vai trò quản trị viên.</p></div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
           <label className="relative"><Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" /><input value={search} onChange={(event) => setFilter('searchTerm', event.target.value)} placeholder="Tìm nhân sự..." className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-400" /></label>
@@ -111,17 +115,18 @@ export const PermissionManagement: React.FC = () => {
                   <select
                     aria-label={`Vai trò của ${user.full_name || user.name}`}
                     value={currentRole}
-                    disabled={savingId === user.id || isCurrentAccount || isLockedAdmin}
+                    disabled={savingId !== null || loading || isCurrentAccount || isLockedAdmin}
                     onChange={(event) => updateRole(user, event.target.value as Role)}
                     className="md:w-52 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs disabled:opacity-60"
-                    title={isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : isLockedAdmin ? 'Chỉ Admin mới có thể thay đổi vai trò Admin' : undefined}
+                    title={isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : isLockedAdmin ? 'Chỉ quản trị viên mới có thể thay đổi vai trò quản trị viên' : undefined}
                   >
                     {availableRoles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                   </select>
                 </div>
               );
             })}
-            {!visibleUsers.length && <div className="py-16 text-center text-xs text-slate-400">Không tìm thấy nhân sự phù hợp.</div>}
+            {loading && <p role="status" className="p-8 text-center text-xs text-slate-500">Đang tải nhân sự...</p>}
+            {!loading && !error && !visibleUsers.length && <div className="py-16 text-center text-xs text-slate-400">Không tìm thấy nhân sự phù hợp.</div>}
           </div>
         </div>
 

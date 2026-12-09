@@ -3,7 +3,6 @@ import { ArrowRight, Building2, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKey
 import { authApi } from '../../services/api/auth.api';
 import { useAuthStore } from '../../store/auth.store';
 import { Role, User } from '../../types';
-import { mockCoreApi, USE_MOCK_API } from '../../mocks/mockApi';
 
 interface LoginViewProps {
   notice?: string;
@@ -21,6 +20,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn, notice }) => {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError('');
     try {
@@ -171,23 +171,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn, notice }) => {
                 )}
               </button>
 
-              {USE_MOCK_API ? (
-                <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-3">
-                  <p className="text-xs font-bold text-blue-800">Tài khoản demo · mật khẩu demo123</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {mockCoreApi.credentials.map((account) => (
-                      <button
-                        key={account.email}
-                        type="button"
-                        onClick={() => { setEmail(account.email); setPassword('demo123'); }}
-                        className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-100"
-                      >
-                        {account.role}: {account.email}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
+
 
             </form>
           </div>

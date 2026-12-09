@@ -18,15 +18,52 @@ export const Header: React.FC<{ onLogout: () => void; onMenu: () => void; menuOp
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [data, setData] = useState<{ projects: any[]; tasks: any[]; users: any[]; profiles: Record<string, string> }>({ projects: [], tasks: [], users: [], profiles: {} });
-  useEffect(() => { Promise.allSettled([projectApi.getProjects(), taskApi.getTasks(), userApi.getUsers()]).then(async ([projectResult, taskResult, userResult]) => { const projects = projectResult.status === 'fulfilled' ? projectResult.value : []; const tasks = taskResult.status === 'fulfilled' ? taskResult.value : []; const users = userResult.status === 'fulfilled' ? userResult.value : []; const profileEntries = await Promise.all(users.map(async (item) => { try { const response = await employeeProfileApi.getByUserId(item.id); return [String(item.id), JSON.stringify({ ...(response.profile || {}), avatarUrl: undefined })] as const; } catch { return [String(item.id), ''] as const; } })); setData({ projects, tasks, users, profiles: Object.fromEntries(profileEntries) }); }).catch(() => undefined); }, []);
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([projectApi.getProjects(), taskApi.getTasks(), userApi.getUsers()])
+      .then(([projectResult, taskResult, userResult]) => {
+        if (!active) return;
+        setData({
+          projects: projectResult.status === 'fulfilled' ? projectResult.value : [],
+          tasks: taskResult.status === 'fulfilled' ? taskResult.value : [],
+          users: userResult.status === 'fulfilled' ? userResult.value : [],
+          profiles: {},
+        });
+      });
+    return () => { active = false; };
+  }, [user.id]);
+  const searching = Boolean(search.trim());
+  useEffect(() => {
+    if (!searching || !data.users.length) return;
+    let active = true;
+    const pending = data.users.filter(item => !(String(item.id) in data.profiles));
+    const readProfiles = async () => {
+      for (let index = 0; active && index < pending.length; index += 4) {
+        const entries = await Promise.all(pending.slice(index, index + 4).map(async item => {
+          try {
+            const { profile } = await employeeProfileApi.getByUserId(item.id);
+            return [String(item.id), JSON.stringify({
+              skills: profile?.skills, educations: profile?.educations,
+              certifications: profile?.certifications, languages: profile?.languages,
+            })] as const;
+          } catch { return [String(item.id), ''] as const; }
+        }));
+        if (active) setData(current => ({ ...current, profiles: { ...current.profiles, ...Object.fromEntries(entries) } }));
+      }
+    };
+    void readProfiles();
+    return () => { active = false; };
+  }, [searching, data.users]);
+
   useEffect(() => { notificationApi.getMine().then(setNotifications).catch(() => setNotifications([])); }, []);
   useEffect(() => { let active = true; employeeProfileApi.getByUserId(user.id).then((result) => { if (active) setAvatarUrl(result.profile?.avatarUrl || ''); }).catch(() => { if (active) setAvatarUrl(''); }); return () => { active = false; }; }, [user.id]);
   const results = useMemo(() => { const term = search.trim().toLowerCase(); if (!term) return []; return [{ label: 'Dự án', items: data.projects.filter((item) => `${item.name} ${item.description || ''}`.toLowerCase().includes(term)).slice(0, 5) }, { label: 'Công việc', items: data.tasks.filter((item) => `${item.title} ${item.description || ''} ${item.assigneeName || ''}`.toLowerCase().includes(term)).slice(0, 5) }, { label: 'Nhân sự', items: data.users.filter((item) => `${item.full_name || item.name} ${item.email} ${item.departmentName || ''} ${data.profiles[String(item.id)] || ''}`.toLowerCase().includes(term)).slice(0, 8) }].filter((group) => group.items.length); }, [search, data]);
   const canOpenProfile = true;
   const openNotification = (item: AppNotification) => {
     if (!item.read) {
-      notificationApi.markRead(item.id).catch(() => undefined);
-      setNotifications(current => current.map(value => value.id === item.id ? { ...value, read: true } : value));
+      notificationApi.markRead(item.id)
+        .then(() => setNotifications(current => current.map(value => value.id === item.id ? { ...value, read: true } : value)))
+        .catch(() => undefined);
     }
     // Drop any previous deep-link target before resolving this notification.
     setNotificationTarget(null);

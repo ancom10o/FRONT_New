@@ -1,3 +1,4 @@
+import { useDialog } from '../../hooks/useDialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFilterStore } from '../../store/filter.store';
 import { useAuthStore } from '../../store/auth.store';
@@ -29,6 +30,7 @@ export const TaskList: React.FC = () => {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [reassigningTask, setReassigningTask] = useState<Task | null>(null);
   const [detailTask, setDetailTask] = useState<Task | null>(null);
+  const dialogRef = useDialog(!!detailTask, () => setDetailTask(null));
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
   const [priority, setPriority] = useState('ALL');
@@ -74,11 +76,11 @@ export const TaskList: React.FC = () => {
     }
   };
 
-  const handleReassign = async (taskId: number | string, newAssigneeId: string) => {
+  const handleReassign = async (taskId: number | string, newAssigneeId: string, reason: string) => {
     await reassignTask({
       taskId: String(taskId),
       newAssigneeId,
-      reason: 'Điều chuyển phân công theo chỉ đạo quản trị',
+      reason,
     });
     refetch();
   };
@@ -102,7 +104,7 @@ export const TaskList: React.FC = () => {
       <div className="flex shrink-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-sm font-bold text-slate-800">{isEmployee || currentUser.role === 'MANAGER' ? 'Công việc của tôi' : 'Bảng công việc'}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Trạng thái và tiến độ lấy từ checklist/review; mở chi tiết để thao tác đúng quy trình.</p>
+          <p className="text-xs text-slate-400 mt-0.5">Trạng thái và tiến độ lấy từ tiến độ thực hiện và phê duyệt; mở chi tiết để thao tác đúng quy trình.</p>
         </div>
         <div className="flex items-center gap-2">
           {currentUser.role === 'ADMIN' && (
@@ -187,7 +189,7 @@ export const TaskList: React.FC = () => {
                     <div className="flex flex-wrap gap-1"><StatusBadge status={t.status} />{(t.overdueDays || 0) > 0 && <span className="rounded-full bg-red-50 px-2 py-1 text-[10px] font-semibold text-red-600">Quá hạn</span>}</div>
                   </td>
                   <td className="py-3 pr-3">
-                    <button type="button" onClick={() => setDetailTask(t)} className="min-w-28 text-left group" aria-label={`Mở workflow ${t.title}`}><div className="mb-1 flex items-center justify-between text-[10px]"><span className="text-slate-400 group-hover:text-blue-600">Việc cần kiểm tra</span><span className="font-bold text-slate-700">{getProgress(t)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style={{ width: `${getProgress(t)}%` }} /></div></button>
+                    <button type="button" onClick={() => setDetailTask(t)} className="min-w-28 text-left group" aria-label={`Mở chi tiết công việc ${t.title}`}><div className="mb-1 flex items-center justify-between text-[10px]"><span className="text-slate-400 group-hover:text-blue-600">Việc cần kiểm tra</span><span className="font-bold text-slate-700">{getProgress(t)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style={{ width: `${getProgress(t)}%` }} /></div></button>
                   </td>
                   <td className="py-3 pr-3">
                     <PriorityBadge priority={t.priority} />
@@ -197,7 +199,7 @@ export const TaskList: React.FC = () => {
                   {hasAnyAction && (
                     <td className="py-3 text-center">
                       <div className="flex items-center justify-center gap-1 opacity-80 group-hover:opacity-100">
-                        <button type="button" onClick={() => setDetailTask(t)} title="Việc cần kiểm tra, follower và review" className="p-1 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg"><Eye className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => setDetailTask(t)} title="Việc cần kiểm tra, người theo dõi và phê duyệt" className="p-1 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg"><Eye className="w-3.5 h-3.5" /></button>
                         {isProjectOperator(t) && (currentUser.role === 'ADMIN' || (t.status !== 'DONE' && t.status !== 'REVIEW')) && (
                           <button
                             onClick={() => handleOpenEdit(t)}
@@ -249,7 +251,7 @@ export const TaskList: React.FC = () => {
         onReassignSuccess={handleReassign}
       />
 
-      {detailTask && <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-slate-900/40 p-3 sm:p-6" onClick={() => setDetailTask(null)}><div onClick={(event) => event.stopPropagation()} className="popup-panel max-h-full w-full max-w-5xl rounded-3xl bg-white p-6 shadow-2xl"><div className="mb-3 flex justify-end"><button onClick={() => setDetailTask(null)} className="text-xl text-slate-400" aria-label="Đóng">×</button></div><div className="popup-body" ref={detailScrollRef}><TaskWorkflowPanel taskId={detailTask.id} taskData={detailTask} onChanged={refetch} /></div></div></div>}
+      {detailTask && <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-slate-900/40 p-3 sm:p-6" onClick={() => setDetailTask(null)}><div onClick={(event) => event.stopPropagation()} ref={dialogRef} role="dialog" aria-modal="true" aria-label="Chi tiết công việc" className="popup-panel max-h-full w-full max-w-5xl rounded-3xl bg-white p-6 shadow-2xl"><div className="mb-3 flex justify-end"><button onClick={() => setDetailTask(null)} className="text-xl text-slate-400" aria-label="Đóng">×</button></div><div className="popup-body" ref={detailScrollRef}><TaskWorkflowPanel taskId={detailTask.id} taskData={detailTask} onChanged={refetch} /></div></div></div>}
     </div>
   );
 };

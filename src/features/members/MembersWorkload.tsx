@@ -1,5 +1,6 @@
+import { useDialog } from '../../hooks/useDialog';
 import { fieldLabel as formatJsonKey, renderValue as formatProfileValue } from '../../components/common/profileFields';
-import { displayLabel } from '../../components/common/displayLabel';
+import { displayLabel, formatDate } from '../../components/common/displayLabel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BriefcaseBusiness, CalendarClock, ChevronDown, ChevronRight, Edit2, Eye, FileText, LoaderCircle, Plus, Search, ShieldCheck, Users } from 'lucide-react';
 import { departmentApi } from '../../services/api/department.api';
@@ -410,6 +411,9 @@ export const MembersWorkload: React.FC = () => {
     </div>
   );
 
+  const profileDialogRef = useDialog(!!selectedUser, () => setSelectedUser(null));
+  const accountDialogRef = useDialog<HTMLFormElement>(isFormOpen && activeSection !== 'create', () => setIsFormOpen(false));
+
   if (activeSection === 'permissions' && canManagePermissions) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
@@ -462,7 +466,7 @@ export const MembersWorkload: React.FC = () => {
             </select>
             <select aria-label="Lọc vai trò" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
               <option value="ALL">Tất cả vai trò</option>
-              {['ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'].map((role) => <option key={role} value={role}>{role === 'HR' ? 'Quản lý nhân sự (HR)' : role.replace(/_/g, ' ')}</option>)}
+              {['ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'].map((role) => <option key={role} value={role}>{displayLabel(role)}</option>)}
             </select>
             <label>
               <span className="sr-only">Lọc trạng thái làm việc</span>
@@ -519,7 +523,7 @@ export const MembersWorkload: React.FC = () => {
 
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={() => setSelectedUser(null)}>
-          <div onMouseDown={(event) => event.stopPropagation()} className="popup-panel w-full max-w-5xl rounded-3xl bg-white p-6 shadow-xl">
+          <div ref={profileDialogRef} role="dialog" aria-modal="true" aria-label="Hồ sơ nhân sự" onMouseDown={(event) => event.stopPropagation()} className="popup-panel w-full max-w-5xl rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-lg font-bold text-blue-700">{(selectedUser.full_name || selectedUser.name || '?').charAt(0)}</div>
@@ -542,7 +546,7 @@ export const MembersWorkload: React.FC = () => {
               const profile = selectedEmployeeProfile?.profile;
               const department = departments.find((item) => String(item.id) === String(selectedUser.departmentId ?? selectedUser.department_id));
               const info = [
-                ['Mã nhân sự (ID hệ thống)', String(selectedUser.id)],
+
                 ['Ngày sinh', profile?.dateOfBirth || 'Chưa có dữ liệu'],
                 ['Giới tính', profile?.gender || 'Chưa có dữ liệu'],
                 ['Số điện thoại', profile?.phone || 'Chưa có dữ liệu'],
@@ -550,11 +554,11 @@ export const MembersWorkload: React.FC = () => {
                 ['Địa chỉ', profile?.address || 'Chưa có dữ liệu'],
                 ['CCCD/CMND', profile?.cccd || 'Chưa có dữ liệu'],
                 ['Phòng ban', department?.name || 'Chưa phân phòng ban'],
-                ['Vai trò hệ thống', (selectedUser.system_role || selectedUser.role).replace(/_/g, ' ')],
-                ['Ngày bắt đầu làm việc', selectedEmployeeProfile?.userCreatedAt ? new Date(selectedEmployeeProfile.userCreatedAt).toLocaleDateString('vi-VN') : 'Chưa có dữ liệu'],
-                ['Trạng thái làm việc', selectedUser.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã ngừng hoạt động'],
-                ['Kinh nghiệm', 'Chưa có dữ liệu'],
-                ['Trạng thái tài khoản', selectedUser.status === 'ACTIVE' ? 'Đang hoạt động' : selectedUser.status],
+                ['Vai trò hệ thống', displayLabel(selectedUser.system_role || selectedUser.role)],
+                ['Ngày bắt đầu làm việc', selectedEmployeeProfile?.userCreatedAt ? formatDate(selectedEmployeeProfile.userCreatedAt) : 'Chưa có dữ liệu'],
+
+
+                ['Trạng thái tài khoản', selectedUser.status === 'ACTIVE' ? 'Đang hoạt động' : displayLabel(selectedUser.status)],
               ];
               const jsonInfo = [
                 { label: 'Kỹ năng', items: profile?.skills },
@@ -566,7 +570,7 @@ export const MembersWorkload: React.FC = () => {
                 <section className="mt-5">
                   <div className="mb-4 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 p-4">
                     <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-2xl font-bold text-blue-700 shadow-sm">{(selectedUser.full_name || selectedUser.name || '?').charAt(0)}</div>
-                    <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{department?.name || 'Chưa phân phòng ban'} · {String(selectedUser.system_role || selectedUser.role).replace(/_/g, ' ')}</p></div>
+                    <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{department?.name || 'Chưa phân phòng ban'} · {displayLabel(selectedUser.system_role || selectedUser.role)}</p></div>
                   </div>
                   <div className="mb-4 flex flex-wrap items-center justify-end gap-2"><div className="flex gap-2">{canReviewProfiles && <><input ref={cvInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(event) => void importCvToDraft(event.target.files?.[0])} /><button type="button" disabled={cvBusy} onClick={() => cvInputRef.current?.click()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-700 disabled:opacity-50">{cvBusy ? 'Đang số hóa CV…' : 'Số hóa từ CV'}</button></>}{currentUser.role !== 'MANAGER' && <button type="button" onClick={() => setIsProfileEditing((value) => !value)} className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-semibold text-white">{isProfileEditing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}</button>}</div></div>
                   {canReviewProfiles && <p className="-mt-2 mb-3 text-[10px] text-slate-400">Tối đa 20 lượt số hóa mỗi ngày; lượt bắt đầu xử lý vẫn được tính nếu Gemini quá tải hoặc hết thời gian chờ.</p>}
@@ -615,7 +619,7 @@ export const MembersWorkload: React.FC = () => {
                   <div className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-100">
                     {employeeProjects.map((membership) => (
                       <div key={membership.projectId} className="flex flex-wrap items-center gap-3 p-4">
-                        <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-800">{membership.projectName}</div><div className="mt-1 text-[11px] text-slate-500">Vai trò dự án: {membership.projectRole.replace(/_/g, ' ')}</div></div>
+                        <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-800">{membership.projectName}</div><div className="mt-1 text-[11px] text-slate-500">Vai trò dự án: {displayLabel(membership.projectRole)}</div></div>
                         {currentUser.role !== 'MANAGER' && <button type="button" onClick={() => { setFilter('projectId', String(membership.projectId)); setAdminArea('PROJECTS'); setActiveTab('projects'); setSelectedUser(null); }} className="rounded-xl border border-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Mở dự án</button>}
                       </div>
                     ))}
@@ -640,14 +644,14 @@ export const MembersWorkload: React.FC = () => {
         <div className={activeSection === 'create' ? 'min-h-0 overflow-y-auto rounded-3xl border border-slate-100 bg-white p-5 shadow-sm' : 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4'} onMouseDown={() => {
           if (activeSection !== 'create') setIsFormOpen(false);
         }}>
-          <form onSubmit={submit} onMouseDown={(event) => event.stopPropagation()} className={`w-full ${activeSection === 'create' ? 'space-y-4' : 'popup-panel max-w-lg gap-4 rounded-3xl bg-white p-5 shadow-xl'}`}>
+          <form ref={accountDialogRef} role={activeSection === "create" ? undefined : "dialog"} aria-modal={activeSection === "create" ? undefined : true} aria-label="Thông tin nhân sự" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()} className={`w-full ${activeSection === 'create' ? 'space-y-4' : 'popup-panel max-w-lg gap-4 rounded-3xl bg-white p-5 shadow-xl'}`}>
             <h3 className="text-sm font-bold text-slate-800">{editingUser ? 'Cập nhật nhân sự' : 'Thêm nhân sự mới'}</h3>
             <div className="popup-body grid grid-cols-1 md:grid-cols-2 gap-3">
               <label className="text-xs text-slate-500">Họ tên<input required value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
               <label className="text-xs text-slate-500">Email<input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
               {!editingUser && <label className="text-xs text-slate-500">Mật khẩu<input required minLength={6} type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>}
               <label className="text-xs text-slate-500">Phòng ban<select value={form.departmentId} onChange={(event) => setForm({ ...form, departmentId: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="">Không chọn</option>{visibleDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
-              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!canManagePermissions} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500"><option value="EMPLOYEE">Employee</option>{canManagePermissions && <><option value="MANAGER">Manager</option><option value="HR">Quản lý nhân sự (HR)</option></>}{isAdmin() && <option value="ADMIN">Admin</option>}</select></label>
+              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!canManagePermissions} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500"><option value="EMPLOYEE">Employee</option>{canManagePermissions && <><option value="MANAGER">Manager</option><option value="HR">Quản lý nhân sự</option></>}{isAdmin() && <option value="ADMIN">Admin</option>}</select></label>
               <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
             </div>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => {

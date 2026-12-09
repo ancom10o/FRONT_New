@@ -6,7 +6,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { WorkSphereGantt, GanttScale } from '../../components/gantt/WorkSphereGantt';
 import { RescheduleTaskModal } from './RescheduleTaskModal';
 import { canManageProject } from '../projects/projectPermissions';
-import { addUtcDays, createGanttRange } from '../../components/gantt/ganttGeometry';
+import { addUtcDays, createGanttRange, createProjectGanttRange, parseDateKeyUtc } from '../../components/gantt/ganttGeometry';
 
 const utcToday = () => {
   const now = new Date();
@@ -27,7 +27,8 @@ interface Props {
 export function TimelineChart({ projects, tasks, project, onOpenTask, onOpenProject, onChanged }: Props) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const [scale, setScale] = useState<GanttScale>('week');
-  const [anchor, setAnchor] = useState(utcToday);
+  const [anchor, setAnchor] = useState(() => project?.status === 'COMPLETED' || project?.status === 'ARCHIVED'
+    ? parseDateKeyUtc(project.startDate || project.start_date) ?? utcToday() : utcToday());
   const [range, setRange] = useState(() => rangeFor('week'));
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState('');
@@ -38,6 +39,18 @@ export function TimelineChart({ projects, tasks, project, onOpenTask, onOpenProj
   const [assignee, setAssignee] = useState('ALL');
   const [priority, setPriority] = useState<'ALL' | TaskPriority>('ALL');
   const [scheduleTask, setScheduleTask] = useState<Task | null>(null);
+  const projectRange = useMemo(() => {
+    if (!project) return null;
+    const taskDates = tasks.flatMap((task) => [parseDateKeyUtc(task.startDate || task.start_date), parseDateKeyUtc(task.deadline || task.dueDate)]).filter((date): date is Date => date !== null);
+    const projectStart = parseDateKeyUtc(project.startDate || project.start_date);
+    const projectEnd = parseDateKeyUtc(project.endDate || project.end_date);
+    const start = taskDates.reduce<Date | null>((earliest, date) => !earliest || date < earliest ? date : earliest, projectStart);
+    const end = taskDates.reduce<Date | null>((latest, date) => !latest || date > latest ? date : latest, projectEnd);
+    if (!start || !end) return null;
+    const completed = project.status === 'COMPLETED' || project.status === 'ARCHIVED';
+    return createProjectGanttRange(scale, start, end < start ? start : end, completed ? undefined : utcToday());
+  }, [project, scale, tasks]);
+  const visibleRange = projectRange ?? range;
 
   const canReschedule = (task: Task) => {
     const project = projects.find((item) => String(item.id) === String(task.projectId ?? task.project_id));
@@ -45,7 +58,7 @@ export function TimelineChart({ projects, tasks, project, onOpenTask, onOpenProj
       && (currentUser.role === 'ADMIN' || !['REVIEW', 'DONE', 'CANCELLED'].includes(task.status));
   };
   const assignees = useMemo(
-    () => Array.from(new Map(tasks.filter((task) => task.assigneeId).map((task) => [String(task.assigneeId), task.assigneeName || `User ${task.assigneeId}`])).entries()),
+    () => Array.from(new Map(tasks.filter((task) => task.assigneeId).map((task) => [String(task.assigneeId), task.assigneeName || 'Thành viên dự án'])).entries()),
     [tasks],
   );
   const filteredTasks = useMemo(() => {
@@ -64,22 +77,22 @@ export function TimelineChart({ projects, tasks, project, onOpenTask, onOpenProj
   [projectId, projects, search, visibleProjectIds]);
   const activeFilterCount = [projectId, status, assignee, priority].filter((value) => value !== 'ALL').length;
   const hasFilters = !!search || activeFilterCount > 0;
-  const changeScale = (next: GanttScale) => { setScale(next); setRange(rangeFor(next, anchor)); };
+  const changeScale = (next: GanttScale) => { setScale(next); if (!projectRange) setRange(rangeFor(next, anchor)); };
   const shift = (direction: -1 | 1) => {
     const nextCenter = scale === 'month'
       ? new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + direction * 6, 15))
       : addUtcDays(anchor, direction * (scale === 'week' ? 56 : 21));
     setAnchor(nextCenter);
-    setRange(createGanttRange(scale, nextCenter));
+    if (!projectRange) setRange(createGanttRange(scale, nextCenter));
   };
   const jumpToMonth = (value: string) => {
     if (!/^\d{4}-\d{2}$/.test(value)) return;
     const [year, month] = value.split('-').map(Number);
     const nextAnchor = new Date(Date.UTC(year, month - 1, 15));
     setAnchor(nextAnchor);
-    setRange(rangeFor(scale, nextAnchor));
+    if (!projectRange) setRange(rangeFor(scale, nextAnchor));
   };
-  const goToday = () => { const today = utcToday(); setAnchor(today); setRange(rangeFor(scale, today)); };
+  const goToday = () => { const today = utcToday(); setAnchor(today); if (!projectRange) setRange(rangeFor(scale, today)); };
   const resetFilters = () => { setSearch(''); setProjectId('ALL'); setStatus('ALL'); setAssignee('ALL'); setPriority('ALL'); };
 
   return <div className="relative flex flex-1 min-h-0 flex-col gap-2">
@@ -116,7 +129,7 @@ export function TimelineChart({ projects, tasks, project, onOpenTask, onOpenProj
       </div>
     </section>
 
-    {(!filteredProjects.length || (project && !filteredTasks.length)) ? <div className="grid min-h-0 flex-1 place-items-center rounded-2xl border border-dashed border-slate-200 bg-white text-center"><div><Filter className="mx-auto h-8 w-8 text-slate-200" /><p className="mt-2 text-xs font-semibold text-slate-500">Không có dữ liệu phù hợp bộ lọc.</p>{hasFilters && <button onClick={resetFilters} className="mt-2 text-[10px] font-bold text-blue-600">Xóa bộ lọc</button>}</div></div> : <WorkSphereGantt mode={project ? "project" : "portfolio"} projects={filteredProjects} tasks={filteredTasks} scale={scale} rangeStart={range.start} rangeEnd={range.end} collapsedProjects={collapsed} onToggleProject={(id) => setCollapsed((current) => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; })} onOpenProject={(item) => onOpenProject?.(item)} onOpenTask={onOpenTask} onRescheduleTask={setScheduleTask} canReschedule={canReschedule} />}
+    {(!filteredProjects.length || (project && !filteredTasks.length)) ? <div className="grid min-h-0 flex-1 place-items-center rounded-2xl border border-dashed border-slate-200 bg-white text-center"><div><Filter className="mx-auto h-8 w-8 text-slate-200" /><p className="mt-2 text-xs font-semibold text-slate-500">Không có dữ liệu phù hợp bộ lọc.</p>{hasFilters && <button onClick={resetFilters} className="mt-2 text-[10px] font-bold text-blue-600">Xóa bộ lọc</button>}</div></div> : <WorkSphereGantt mode={project ? "project" : "portfolio"} projects={filteredProjects} tasks={filteredTasks} scale={scale} rangeStart={visibleRange.start} rangeEnd={visibleRange.end} focusDate={projectRange ? anchor : undefined} collapsedProjects={collapsed} onToggleProject={(id) => setCollapsed((current) => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; })} onOpenProject={(item) => onOpenProject?.(item)} onOpenTask={onOpenTask} onRescheduleTask={setScheduleTask} canReschedule={canReschedule} />}
 
     <RescheduleTaskModal task={scheduleTask} onClose={() => setScheduleTask(null)} onSave={async (task, startDate, deadline, reason) => { await taskApi.rescheduleTask(task, startDate, deadline, reason); await onChanged(); }} />
   </div>;

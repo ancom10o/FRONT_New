@@ -1,3 +1,5 @@
+import { useDialog } from '../../hooks/useDialog';
+import { displayLabel } from '../../components/common/displayLabel';
 import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,7 +12,7 @@ interface ReassignTaskModalProps {
   isOpen: boolean;
   task: Task | null;
   onClose: () => void;
-  onReassignSuccess: (taskId: string, newAssigneeId: string, newAssigneeName: string) => void;
+  onReassignSuccess: (taskId: string, newAssigneeId: string, reason: string) => void | Promise<void>;
 }
 
 export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
@@ -19,8 +21,10 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
   onClose,
   onReassignSuccess,
 }) => {
+  const dialogRef = useDialog(isOpen && !!task, onClose);
+  const [error, setError] = useState('');
   const [users, setUsers] = useState<User[]>([]);
-  useEffect(() => { userApi.getUsers().then(setUsers).catch(() => setUsers([])); }, []);
+  useEffect(() => { userApi.getUsers().then(setUsers).catch(() => setError('Chưa thể tải danh sách nhân sự. Vui lòng mở lại để thử lại.')); }, []);
   const {
     register,
     handleSubmit,
@@ -38,17 +42,19 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
   if (!isOpen || !task) return null;
 
   const handleFormSubmit: SubmitHandler<ReassignFormData> = async (data) => {
-    const targetUser = users.find((u) => String(u.id) === String(data.newAssigneeId));
-    if (targetUser) {
-      onReassignSuccess(data.taskId, data.newAssigneeId, targetUser.name);
+    setError('');
+    try {
+      await onReassignSuccess(data.taskId, data.newAssigneeId, data.reason);
+      reset();
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Chưa thể đổi người phụ trách. Vui lòng thử lại.');
     }
-    reset();
-    onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="popup-panel w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Đổi người phụ trách" className="popup-panel w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -74,6 +80,7 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
           </span>
         </div>
 
+        {error && <p role="alert" className="my-2 text-xs text-red-700">{error}</p>}
         <form onSubmit={handleSubmit(handleFormSubmit)} className="flex min-h-0 flex-col gap-3">
           <div className="popup-body space-y-4">
           <input type="hidden" {...register('taskId')} />
@@ -91,7 +98,7 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
                 .filter((u) => String(u.id) !== String(task.assigneeId))
                 .map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.name} ({u.departmentName} - {u.role})
+                    {u.name} ({u.departmentName} - {displayLabel(u.role)})
                   </option>
                 ))}
             </select>

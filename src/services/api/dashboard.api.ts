@@ -1,3 +1,4 @@
+import { ApiError } from './client';
 import { apiClient, ApiResponse, unwrapResponse } from './client';
 import { Department, Role, User } from '../../types';
 import { departmentApi } from './department.api';
@@ -83,8 +84,7 @@ export const dashboardApi = {
     } catch (error) {
       // Older deployed backends do not have /dashboard/hr-overview yet.
       // Keep the People overview usable during a rolling deployment.
-      const message = error instanceof Error ? error.message : '';
-      if (!/No static resource|404|hr-overview/i.test(message)) throw error;
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
       const [users, departments] = await Promise.all([userApi.getUsers(), departmentApi.getDepartments()]);
       return { users, departments };
     }

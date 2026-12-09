@@ -1,3 +1,4 @@
+import { useDialog } from '../../hooks/useDialog';
 import { fieldLabel, renderValue } from '../../components/common/profileFields';
 import { formatDateTime } from '../../components/common/displayLabel';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -32,6 +33,7 @@ function ProfileField({ name, value, onChange }: {
 export const ProfileApprovalBoard: React.FC<{ targetRequestId?: string }> = ({ targetRequestId }) => {
   const [requests, setRequests] = useState<ProfileChangeRequest[]>([]);
   const [selected, setSelected] = useState<ProfileChangeRequest | null>(null);
+  const dialogRef = useDialog(!!selected, () => setSelected(null));
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -165,7 +167,7 @@ export const ProfileApprovalBoard: React.FC<{ targetRequestId?: string }> = ({ t
 
       {selected && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={() => setSelected(null)}>
-          <div role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} className="popup-panel w-full max-w-4xl rounded-3xl bg-white p-6 shadow-2xl">
+          <div ref={dialogRef} role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} className="popup-panel w-full max-w-4xl rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Yêu cầu cập nhật hồ sơ</p>

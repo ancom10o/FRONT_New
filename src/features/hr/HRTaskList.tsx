@@ -3,8 +3,10 @@ import { useGetHRViolations } from '../../hooks/useHR';
 import { SkeletonTable } from '../../components/common/SkeletonTable';
 
 export const HRTaskList: React.FC = () => {
-  const { violations, isLoading } = useGetHRViolations();
+  const { violations, isLoading, error, refetch } = useGetHRViolations();
 
+  if (error) return <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button onClick={() => void refetch()} className="ml-3 text-blue-700">Thử lại</button></div>;
+  if (!isLoading && !violations.length) return <div role="status" className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Chưa có dữ liệu phù hợp để hiển thị.</div>;
   return (
     <div className="bg-white/90 backdrop-blur-md border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4">
       <div className="flex items-center justify-between">

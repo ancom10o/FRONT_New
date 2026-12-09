@@ -92,7 +92,7 @@ export const ManagerTeam: React.FC = () => {
           </label>
         </div>
         {isLoading ? <div role="status" className="p-12 text-center text-xs text-slate-400">Đang tải nhân sự và workload...</div>
-          : !hasDepartment ? <div className="p-5 text-xs text-amber-700">Tài khoản Manager chưa được gán phòng ban, nên chưa thể xác định danh sách nhân sự thuộc bộ phận.</div>
+          : !hasDepartment ? <div className="p-5 text-xs text-amber-700">Tài khoản quản lý chưa được gán phòng ban, nên chưa thể xác định danh sách nhân sự thuộc bộ phận.</div>
             : !visibleUsers.length ? <EmptyState title={search ? 'Không tìm thấy nhân sự' : 'Chưa có nhân sự trong bộ phận'} description={search ? 'Thử từ khóa tìm kiếm khác.' : 'Nhân sự đang hoạt động trong cùng phòng ban sẽ xuất hiện tại đây.'} />
               : (
                 <div className="bounded-list-region">

@@ -11,7 +11,7 @@ const schemaOutput = join(temporaryDirectory, 'project-schema.mjs');
 
 try {
   await Promise.all([
-    build({ entryPoints: [fileURLToPath(new URL('../src/mocks/mockApi.ts', import.meta.url))], outfile: mockOutput, bundle: true, platform: 'node', format: 'esm', define: { 'import.meta.env.VITE_USE_MOCK_API': JSON.stringify('true') } }),
+    build({ entryPoints: [fileURLToPath(new URL('./fixtures/mockApi.ts', import.meta.url))], outfile: mockOutput, bundle: true, platform: 'node', format: 'esm', define: { 'import.meta.env.VITE_USE_MOCK_API': JSON.stringify('true') } }),
     build({ entryPoints: [fileURLToPath(new URL('../src/schema/project.schema.ts', import.meta.url))], outfile: schemaOutput, bundle: true, platform: 'node', format: 'esm' }),
   ]);
   const storage = new Map();

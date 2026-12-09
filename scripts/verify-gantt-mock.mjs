@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 const temp = await mkdtemp(join(tmpdir(), 'gantt-mock-'));
 const output = join(temp, 'mock.mjs');
 try {
-  await build({ entryPoints: [fileURLToPath(new URL('../src/mocks/mockApi.ts', import.meta.url))], outfile: output, bundle: true, platform: 'node', format: 'esm', define: { 'import.meta.env.VITE_USE_MOCK_API': JSON.stringify('true') } });
+  await build({ entryPoints: [fileURLToPath(new URL('./fixtures/mockApi.ts', import.meta.url))], outfile: output, bundle: true, platform: 'node', format: 'esm', define: { 'import.meta.env.VITE_USE_MOCK_API': JSON.stringify('true') } });
   const storage = new Map();
   globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)), removeItem: (key) => storage.delete(key) };
   globalThis.CustomEvent = class { constructor(type) { this.type = type; } };

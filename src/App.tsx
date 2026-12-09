@@ -1,3 +1,4 @@
+import { RenderErrorBoundary } from './components/common/RenderErrorBoundary';
 import React, { useEffect, useState } from 'react';
 import { LoginView } from './features/auth/LoginView';
 import { Sidebar } from './components/layout/Sidebar';
@@ -90,7 +91,7 @@ export const App: React.FC = () => {
         <div className="shrink-0"><Header onLogout={logout} menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(value => !value)} /></div>
         <main id="main-content" className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden px-4 py-3 sm:px-7 ${activeTab === 'messages' || isPortfolioGantt ? 'max-w-none' : 'max-w-[1680px]'}`}>
           <div data-screen={activeTab} className={`min-h-0 flex-1 ${isViewportContent ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
-            <Screen />
+            <RenderErrorBoundary key={activeTab}><Screen /></RenderErrorBoundary>
           </div>
         </main>
       </div>

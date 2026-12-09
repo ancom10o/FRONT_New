@@ -6,12 +6,12 @@ export type AdminArea = 'PROJECTS' | 'PEOPLE' | 'MESSAGES';
 export interface NavItem { id: string; label: string; description: string; icon: LucideIcon; }
 
 export const adminProjectNavigation: NavItem[] = [
-  { id: 'project-overview', label: 'Tổng quan', description: 'Sức khỏe danh mục dự án', icon: LayoutDashboard },
+  { id: 'project-overview', label: 'Tổng quan', description: 'Tình hình các dự án', icon: LayoutDashboard },
   { id: 'projects', label: 'Dự án', description: 'Danh mục và vòng đời dự án', icon: FolderKanban },
-  { id: 'tasks', label: 'Công việc', description: 'Theo dõi thực thi và review', icon: ListChecks },
+  { id: 'tasks', label: 'Công việc', description: 'Theo dõi thực hiện và phê duyệt', icon: ListChecks },
   { id: 'timeline', label: 'Timeline', description: 'Các mốc trên trục thời gian', icon: GanttChart },
   { id: 'alerts', label: 'Cảnh báo', description: 'Quá hạn và rủi ro cần chú ý', icon: Bell },
-  { id: 'calendar', label: 'Lịch', description: 'Deadline toàn hệ thống', icon: CalendarDays },
+  { id: 'calendar', label: 'Lịch', description: 'Hạn công việc toàn hệ thống', icon: CalendarDays },
 ];
 export const adminPeopleNavigation: NavItem[] = [
   { id: 'people-overview', label: 'Tổng quan', description: 'Quy mô và cơ cấu nhân sự', icon: LayoutDashboard },
@@ -27,10 +27,10 @@ export const hrNavigation: NavItem[] = [
 ];
 export const managerNavigation: NavItem[] = [
   { id: 'projects', label: 'Dự án', description: 'Dự án trong phạm vi của bạn', icon: FolderKanban },
-  { id: 'tasks', label: 'Công việc', description: 'Phân công, checklist và review', icon: ListChecks },
+  { id: 'tasks', label: 'Công việc', description: 'Phân công, tiến độ và phê duyệt', icon: ListChecks },
   { id: 'manager-team', label: 'Nhân sự', description: 'Nhân sự thuộc phòng ban phụ trách', icon: Users },
   { id: 'gantt', label: 'Gantt', description: 'Kế hoạch và tiến độ dự án', icon: GanttChart },
-  { id: 'calendar', label: 'Lịch', description: 'Deadline trong phạm vi được phép', icon: CalendarDays },
+  { id: 'calendar', label: 'Lịch', description: 'Hạn công việc trong phạm vi được phép', icon: CalendarDays },
   { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare },
 ];
 export const employeeNavigation: NavItem[] = [

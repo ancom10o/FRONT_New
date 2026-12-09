@@ -7,9 +7,10 @@ import { Mail, Bookmark, Check, Loader2 } from 'lucide-react';
 import { SkeletonTable } from '../../components/common/SkeletonTable';
 
 export const EmailConfigView: React.FC = () => {
-  const { config, isLoading } = useGetEmailConfig();
+  const { config, isLoading, error, refetch } = useGetEmailConfig();
   const { updateConfig } = useUpdateEmailConfig();
   const [isSaved, setIsSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const {
     register,
@@ -45,6 +46,8 @@ export const EmailConfigView: React.FC = () => {
   }, [config, reset]);
 
   const handleFormSubmit = async (data: EmailConfigFormData) => {
+    setSaveError('');
+    try {
     const saved = await updateConfig(data);
     reset({
       isEnabled: saved.isEnabled ?? saved.is_enabled,
@@ -57,6 +60,7 @@ export const EmailConfigView: React.FC = () => {
     });
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2500);
+    } catch (reason) { setSaveError(reason instanceof Error ? reason.message : 'Chưa thể lưu cấu hình. Vui lòng thử lại.'); }
   };
 
   if (isLoading) {
@@ -67,8 +71,10 @@ export const EmailConfigView: React.FC = () => {
     );
   }
 
+  if (error) return <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button type="button" onClick={() => void refetch()} className="ml-3 font-semibold text-blue-700">Thử lại</button></div>;
   return (
     <div className="bg-white/90 backdrop-blur-md border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
+      {saveError && <div role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-xs text-red-700">{saveError}</div>}
       <form onSubmit={handleSubmit(handleFormSubmit)}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">

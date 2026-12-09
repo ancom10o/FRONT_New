@@ -10,7 +10,7 @@ const outputFile = join(tempDirectory, 'mock-api.mjs');
 
 try {
   await build({
-    entryPoints: [fileURLToPath(new URL('../src/mocks/mockApi.ts', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL('./fixtures/mockApi.ts', import.meta.url))],
     outfile: outputFile,
     bundle: true,
     platform: 'node',

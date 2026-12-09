@@ -1,5 +1,4 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
-import { mockAxiosAdapter, USE_MOCK_API } from '../../mocks/mockApi';
 
 export const API_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ||
@@ -7,7 +6,6 @@ export const API_BASE_URL =
 
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  adapter: USE_MOCK_API ? mockAxiosAdapter : undefined,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -25,6 +23,13 @@ apiClient.interceptors.request.use(
   },
   (error: unknown) => Promise.reject(error)
 );
+
+export class ApiError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -55,7 +60,7 @@ apiClient.interceptors.response.use(
       localStorage.removeItem('accessToken');
       window.dispatchEvent(new Event('session-expired'));
     }
-    return Promise.reject(new Error(message));
+    return Promise.reject(new ApiError(message, status));
   }
 );
 

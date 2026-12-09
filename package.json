@@ -7,6 +7,7 @@
     "dev": "vite",
     "lint": "eslint src",
     "build": "tsc -b && vite build",
+    "test:real-api": "node scripts/verify-real-api.mjs",
     "test:p0": "node scripts/verify-p0-mock.mjs",
     "test:project-form": "node scripts/verify-project-form.mjs",
     "test:gantt": "node scripts/verify-gantt-mock.mjs",

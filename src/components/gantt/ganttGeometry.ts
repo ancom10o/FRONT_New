@@ -33,6 +33,18 @@ export const createGanttRange = (scale: GanttScale, center: Date) => {
   const start = new Date(Date.UTC(center.getUTCFullYear(), center.getUTCMonth() - 2, 1));
   return { start, end: new Date(Date.UTC(center.getUTCFullYear(), center.getUTCMonth() + 13, 1)) };
 };
+export const createProjectGanttRange = (scale: GanttScale, start: Date, end: Date, includeToday?: Date) => {
+  const first = includeToday && includeToday < start ? includeToday : start;
+  const last = includeToday && includeToday > end ? includeToday : end;
+  if (scale === 'month') {
+    return {
+      start: new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - 1, 1)),
+      end: new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 2, 1)),
+    };
+  }
+  const rangeStart = addUtcDays(startOfUtcWeek(first), -7);
+  return { start: rangeStart, end: addUtcDays(startOfUtcWeek(addUtcDays(last, 1)), 14) };
+};
 export interface BarGeometry { left: number; width: number; clippedStart: boolean; clippedEnd: boolean; durationDays: number; }
 export const calculateBarGeometry = (startValue: string | undefined, endValue: string | undefined, rangeStart: Date, rangeEndExclusive: Date, pixelsPerDay: number): BarGeometry | null => {
   const start = parseDateKeyUtc(startValue); const end = parseDateKeyUtc(endValue);

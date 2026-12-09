@@ -1,3 +1,4 @@
+import { finiteNumber } from '../../components/common/displayLabel';
 import { apiClient, ApiResponse, unwrapResponse } from './client';
 import { Project, GlobalFilterParams, ProjectStatus } from '../../types';
 import { ProjectFormData } from '../../schema/project.schema';
@@ -37,8 +38,8 @@ const mapProject = (project: BackendProject): Project => ({
   startDate: project.startDate || '',
   end_date: project.endDate || '',
   endDate: project.endDate || '',
-  progress_percent: project.progressPercentage ?? 0,
-  progressPercent: project.progressPercentage ?? 0,
+  progress_percent: Math.max(0, Math.min(100, finiteNumber(project.progressPercentage))),
+  progressPercent: Math.max(0, Math.min(100, finiteNumber(project.progressPercentage))),
   status: (project.status === 'IN_PROGRESS' ? 'ACTIVE'
     : project.status === 'CLOSED' ? 'COMPLETED' : project.status || 'PLANNING') as ProjectStatus,
   pauseReason: project.pauseReason ?? undefined,

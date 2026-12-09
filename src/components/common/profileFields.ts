@@ -31,5 +31,7 @@ export const renderValue = (value: unknown): string => {
   if (Array.isArray(value)) return value.map(renderValue).join('; ') || 'Chưa có dữ liệu';
   if (typeof value === 'object') return Object.entries(value)
     .map(([key, part]) => `${fieldLabel(key)}: ${renderValue(part)}`).join(' · ') || 'Chưa có dữ liệu';
+  if (typeof value === 'number' && !Number.isFinite(value)) return 'Chưa có dữ liệu';
+  if (typeof value === 'boolean') return value ? 'Có' : 'Không';
   return String(value);
 };

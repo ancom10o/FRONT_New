@@ -1,3 +1,4 @@
+import { localDateKey } from '../../components/common/displayLabel';
 import { formatDate as dateVi } from '../../components/common/displayLabel';
 import React, { useMemo, useState } from 'react';
 import {
@@ -30,7 +31,7 @@ const initials = (name?: string) => name ? name.trim().split(/\s+/).slice(-2).ma
 
 const TaskCard: React.FC<{ task: Task; onOpen: () => void }> = ({ task, onOpen }) => {
   const deadline = String(task.deadline || task.dueDate || '').slice(0, 10);
-  const overdue = task.status !== 'DONE' && !!deadline && deadline < new Date().toISOString().slice(0, 10);
+  const overdue = task.status !== 'DONE' && !!deadline && deadline < localDateKey();
   const progress = Math.max(0, Math.min(100, Number(task.progressPercent ?? task.progress_percent ?? 0)));
   const followers = task.followerIds ?? (task.follower_ids || []).map(String);
   return <button type="button" onClick={onOpen} className={`group flex w-full flex-col rounded-xl border border-slate-200 border-l-[3px] bg-white p-2.5 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md ${priorityBorder[task.priority]}`}>
@@ -38,7 +39,7 @@ const TaskCard: React.FC<{ task: Task; onOpen: () => void }> = ({ task, onOpen }
     <h4 className="mt-1 line-clamp-2 text-[12px] font-bold leading-[18px] text-slate-800 group-hover:text-blue-700">{task.title}</h4>
     {task.description && <p className="mt-0.5 line-clamp-1 text-[10px] leading-4 text-slate-400">{task.description}</p>}
     <div className="mt-1 flex flex-wrap items-center gap-1"><PriorityBadge priority={task.priority}/><span className="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">Khối lượng: {task.workload ? { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao' }[task.workload] : 'Chưa cập nhật'}</span><span className={`inline-flex items-center gap-1 text-[9px] font-semibold ${overdue ? 'text-red-600' : 'text-slate-500'}`}><CalendarDays className="h-3 w-3"/>{deadline ? dateVi(deadline) : 'Chưa có hạn'}</span></div>
-    <div className="mt-auto flex w-full items-center justify-between border-t border-slate-100 pt-1"><div className="flex min-w-0 items-center gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-100 to-violet-100 text-[9px] font-bold text-blue-700">{initials(task.assigneeName || task.assignee_name)}</span><span className="max-w-28 truncate text-[9px] font-medium text-slate-500">{task.assigneeName || task.assignee_name || 'Chưa phân công'}</span></div><span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[9px] font-semibold text-slate-500" title={`${followers.length} follower`}><UsersRound className="h-3 w-3"/>{followers.length}</span></div>
+    <div className="mt-auto flex w-full items-center justify-between border-t border-slate-100 pt-1"><div className="flex min-w-0 items-center gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-100 to-violet-100 text-[9px] font-bold text-blue-700">{initials(task.assigneeName || task.assignee_name)}</span><span className="max-w-28 truncate text-[9px] font-medium text-slate-500">{task.assigneeName || task.assignee_name || 'Chưa phân công'}</span></div><span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[9px] font-semibold text-slate-500" title={`${followers.length} người theo dõi`}><UsersRound className="h-3 w-3"/>{followers.length}</span></div>
     <div className="mt-1 w-full"><div className="mb-0.5 flex items-center justify-between text-[9px]"><span className="inline-flex items-center gap-1 text-slate-400"><ListChecks className="h-3 w-3"/>Việc cần kiểm tra</span><b className={progress === 100 ? 'text-emerald-600' : 'text-slate-600'}>{progress}%</b></div><div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full transition-all ${progress === 100 ? 'bg-emerald-500' : 'bg-blue-500'}`} style={{ width: `${progress}%` }}/></div></div>
   </button>;
 };

@@ -12,6 +12,11 @@ const labels: Record<string, string> = {
   DONE: 'Hoàn thành',
   CANCELLED: 'Đã hủy',
   PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Đã từ chối',
+  MALE: 'Nam',
+  FEMALE: 'Nữ',
+  OTHER: 'Khác',
   ACTIVE: 'Đang hoạt động',
   INACTIVE: 'Ngừng hoạt động',
   PLANNING: 'Đang lập kế hoạch',
@@ -37,4 +42,13 @@ export function formatDate(value?: string | null) {
 export function formatDateTime(value?: string | null) {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Chưa có thời gian';
   return new Date(value).toLocaleString('vi-VN');
+}
+
+export function localDateKey(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+export function finiteNumber(value: unknown, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
 }
