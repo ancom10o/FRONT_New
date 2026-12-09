@@ -139,35 +139,83 @@ export const taskApi = {
   },
 
   getTasks: async (params?: Partial<GlobalFilterParams>): Promise<Task[]> => {
+    const pageSize = 1000;
     const requestedProjectId = params?.projectId && params.projectId !== 'ALL'
       ? Number(params.projectId)
       : undefined;
     let projectIds = requestedProjectId ? [requestedProjectId] : [];
 
     if (!requestedProjectId) {
-      const projectsResponse = await apiClient.get<ApiResponse<{ content?: Array<{ id: number }> } | Array<{ id: number }>>>('/projects', {
-        params: { page: 0, size: 1000, sort: 'id,desc' },
-      });
-      const projectsData = unwrapResponse(projectsResponse.data);
-      projectIds = (Array.isArray(projectsData) ? projectsData : projectsData.content ?? []).map((project) => project.id);
+      const allProjectIds: number[] = [];
+      const seenProjectIds = new Set<number>();
+      for (let page = 0; ; page += 1) {
+        const projectsResponse = await apiClient.get<ApiResponse<{
+          content?: Array<{ id: number }>;
+          totalPages?: number;
+          last?: boolean;
+        } | Array<{ id: number }>>>('/projects', {
+          params: { page, size: pageSize, sort: 'id,desc' },
+        });
+        const projectsData = unwrapResponse(projectsResponse.data);
+        if (Array.isArray(projectsData)) {
+          allProjectIds.push(...projectsData.map((project) => project.id).filter((id) => {
+            if (seenProjectIds.has(id)) return false;
+            seenProjectIds.add(id);
+            return true;
+          }));
+          break;
+        }
+        const pageProjects = projectsData.content ?? [];
+        const freshProjectIds = pageProjects.map((project) => project.id).filter((id) => {
+          if (seenProjectIds.has(id)) return false;
+          seenProjectIds.add(id);
+          return true;
+        });
+        allProjectIds.push(...freshProjectIds);
+        if (!freshProjectIds.length || projectsData.last === true
+          || (projectsData.totalPages !== undefined && page + 1 >= projectsData.totalPages)
+          || (projectsData.totalPages === undefined && pageProjects.length < pageSize)) break;
+      }
+      projectIds = allProjectIds;
     }
 
-    const responses = await Promise.all(projectIds.map((projectId) =>
-      apiClient.get<ApiResponse<{ content?: BackendTask[] } | BackendTask[]>>('/tasks', {
-        params: {
-          projectId,
-          status: params?.status && params.status !== 'ALL' ? (params.status === 'DONE' ? 'COMPLETED' : params.status) : undefined,
-          listOnly: true,
-          page: 0,
-          size: 1000,
-          sort: 'id,desc',
-        },
-      })
-    ));
-    const tasks = responses.flatMap((response) => {
-      const data = unwrapResponse(response.data);
-      return Array.isArray(data) ? data : data.content || [];
-    });
+    const tasksByProject = await Promise.all(projectIds.map(async (projectId) => {
+      const projectTasks: BackendTask[] = [];
+      const seenTaskIds = new Set<number>();
+      for (let page = 0; ; page += 1) {
+        const response = await apiClient.get<ApiResponse<{
+          content?: BackendTask[];
+          totalPages?: number;
+          last?: boolean;
+        } | BackendTask[]>>('/tasks', {
+          params: {
+            projectId,
+            status: params?.status && params.status !== 'ALL' ? (params.status === 'DONE' ? 'COMPLETED' : params.status) : undefined,
+            listOnly: true,
+            page,
+            size: pageSize,
+            sort: 'id,desc',
+          },
+        });
+        const data = unwrapResponse(response.data);
+        if (Array.isArray(data)) {
+          projectTasks.push(...data);
+          break;
+        }
+        const pageTasks = data.content ?? [];
+        const freshTasks = pageTasks.filter((task) => {
+          if (seenTaskIds.has(task.id)) return false;
+          seenTaskIds.add(task.id);
+          return true;
+        });
+        projectTasks.push(...freshTasks);
+        if (!freshTasks.length || data.last === true
+          || (data.totalPages !== undefined && page + 1 >= data.totalPages)
+          || (data.totalPages === undefined && pageTasks.length < pageSize)) break;
+      }
+      return projectTasks;
+    }));
+    const tasks = tasksByProject.flat();
     const term = params?.searchTerm?.toLowerCase();
 
     let mappedTasks = tasks.map(mapTask);

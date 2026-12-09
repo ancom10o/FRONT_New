@@ -1,19 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, GanttChart, History, LayoutDashboard, Columns3 } from 'lucide-react';
+import { ArrowLeft, GanttChart, LayoutDashboard, Columns3 } from 'lucide-react';
 import { Project, Task } from '../../types';
 import { taskApi } from '../../services/api/task.api';
 import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
 import { useAuthStore } from '../../store/auth.store';
 import { TaskFormModal } from '../tasks/TaskFormModal';
 import { TaskFormData } from '../../schema/task.schema';
-import { ProjectGantt } from './ProjectGantt';
+import { TimelineChart } from '../timeline/TimelineChart';
 import { ActivityLog, activityLogApi } from '../../services/api/activity-log.api';
 import { ProjectMembersModal } from './ProjectMembersModal';
 import { ProjectFormModal } from './ProjectFormModal';
 import { ProjectFormData as ProjectEditData } from '../../schema/project.schema';
 import { projectApi } from '../../services/api/project.api';
 import { ProjectOverview } from './ProjectOverview';
-import { canManageProject, isProjectLeader } from './projectPermissions';
+import { canManageProject } from './projectPermissions';
 import { ProjectKanban } from './ProjectKanban';
 import { TaskDetailDrawer } from '../tasks/TaskDetailDrawer';
 
@@ -22,12 +22,12 @@ interface ProjectWorkspaceProps {
   onBack: () => void;
 }
 
-type ProjectTab = 'overview' | 'kanban' | 'gantt' | 'history';
+type ProjectTab = 'overview' | 'kanban' | 'gantt';
 
 export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: initialProject, onBack }) => {
   const [updatedProject, setUpdatedProject] = useState<Project | null>(null);
   const project = updatedProject?.id === initialProject.id ? updatedProject : initialProject;
-  const { currentUser } = useAuthStore();
+  const { currentUser, notificationTarget, setNotificationTarget } = useAuthStore();
   const isEmployeeView = currentUser.role === 'EMPLOYEE';
   const [activeTab, setActiveTab] = useState<ProjectTab>(isEmployeeView ? 'kanban' : 'overview');
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -67,6 +67,13 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!notificationTarget?.taskId || notificationTarget.taskProjectId !== String(project.id) || loading) return;
+    const task = tasks.find((item) => String(item.id) === notificationTarget.taskId);
+    if (task) setDetailTask(task);
+    setNotificationTarget(null);
+  }, [notificationTarget, project.id, tasks, loading, setNotificationTarget]);
 
   const loadMembers = async () => {
     setMembersLoading(true);
@@ -117,7 +124,6 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
   const isProjectOperator = canManageProject(currentUser, project);
   const projectPaused = project.status === 'FROZEN';
   const pendingCompletion = project.completionStatus === 'PENDING';
-  const isLeader = isProjectLeader(currentUser, project);
   const allTasksDone = tasks.some((task) => task.status === 'DONE')
     && tasks.every((task) => task.status === 'DONE' || task.status === 'CANCELLED');
   const runProjectWorkflow = async (success: string, action: () => Promise<Project>) => {
@@ -145,11 +151,10 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
     { id: 'overview', label: 'Tổng quan dự án', icon: LayoutDashboard },
     { id: 'kanban', label: 'Kanban', icon: Columns3 },
     { id: 'gantt', label: 'Gantt', icon: GanttChart },
-    { id: 'history', label: 'Thêm nhân sự', icon: History },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className={(activeTab === "gantt" || activeTab === "kanban") ? "flex h-full min-h-0 flex-col gap-2 overflow-hidden" : "space-y-4"}>
       <section className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" onClick={onBack} className="flex items-center gap-1.5 text-xs font-semibold text-blue-600"><ArrowLeft className="h-3.5 w-3.5" />Danh sách dự án</button><span className="truncate text-[10px] font-semibold text-slate-400">{project.projectCode || project.project_code} · {project.name}</span></div>
         <div role="tablist" aria-label="Thông tin chi tiết dự án" className="mt-3 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
@@ -167,6 +172,11 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
           {project.pauseReason && <p className="mt-1 whitespace-pre-wrap break-words">{project.pauseReason}</p>}
         </div>
       )}
+      {project.status === 'ARCHIVED' && (
+        <div role="status" className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
+          <b>Dự án đã lưu trữ.</b> Hồ sơ, công việc và lịch sử vẫn được giữ để tra cứu; không thể chỉnh sửa.
+        </div>
+      )}
       {taskError && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">{taskError}</div>}
       {workflowError && <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-700">{workflowError}</div>}
       {workflowNotice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700">{workflowNotice}</div>}
@@ -175,9 +185,11 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
         <ProjectOverview
           project={project} tasks={tasks} members={members} projectActivity={projectActivity}
           loading={loading || membersLoading} error={taskError || memberError}
-          canOperate={isProjectOperator} canEdit={currentUser.role === 'ADMIN' || (isProjectOperator && !['COMPLETED','ARCHIVED','CANCELLED'].includes(project.status))}
-          isLeader={isLeader} allTasksDone={allTasksDone} hasPendingCompletion={!!pendingCompletion}
+          canOperate={isProjectOperator} canEdit={isProjectOperator && !['COMPLETED','ARCHIVED','CANCELLED'].includes(project.status)}
+          allTasksDone={allTasksDone} hasPendingCompletion={!!pendingCompletion}
           pendingCompletionStatus={project.completionStatus} completionBusy={completionBusy} canApproveCompletion={currentUser.role === 'ADMIN' && !projectPaused}
+          canComplete={isProjectOperator && allTasksDone && project.status === 'ACTIVE' && !pendingCompletion}
+          canArchive={isProjectOperator && project.status === 'COMPLETED'}
           rejectionReason={completionReason} onRejectionReasonChange={setCompletionReason}
           onEdit={() => setProjectModalOpen(true)} onCreateTask={() => { setEditingTask(null); setTaskModalOpen(true); }}
           onOpenTask={setDetailTask} onNavigate={(tab) => tab === 'history' ? setMembersModalOpen(true) : setActiveTab(tab)}
@@ -188,7 +200,16 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
           onResumeProject={isProjectOperator
             ? () => void runProjectWorkflow('Đã tiếp tục dự án.', () => projectApi.resumeProject(project.id))
             : undefined}
-          onRequestCompletion={() => void runProjectWorkflow('Đã gửi yêu cầu hoàn thành dự án.', () => projectApi.requestCompletion(project.id))}
+          onCompleteProject={() => {
+            if (window.confirm('Xác nhận hoàn thành dự án? Chỉ thực hiện khi toàn bộ công việc đã hoàn tất.')) {
+              void runProjectWorkflow('Dự án đã được chuyển sang Hoàn thành.', () => projectApi.completeProject(project.id));
+            }
+          }}
+          onArchiveProject={() => {
+            if (window.confirm('Lưu trữ dự án này? Dữ liệu sẽ được giữ để tra cứu nhưng không thể chỉnh sửa.')) {
+              void runProjectWorkflow('Đã lưu trữ dự án.', () => projectApi.archiveProject(project.id));
+            }
+          }}
           onApproveCompletion={() => void runProjectWorkflow('Đã phê duyệt hoàn thành dự án.', () => projectApi.decideCompletion(project.id, true))}
           onRejectCompletion={() => void runProjectWorkflow('Đã từ chối yêu cầu.', () => projectApi.decideCompletion(project.id, false, completionReason))}
         />
@@ -196,23 +217,19 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
 
       {activeTab === 'kanban' && (
         <ProjectKanban tasks={tasks} members={members} loading={loading || membersLoading} error={taskError || memberError}
-          canCreate={!projectPaused && isProjectOperator && (currentUser.role === 'ADMIN' || ['PLANNING','ACTIVE'].includes(project.status))}
+          canCreate={!projectPaused && isProjectOperator && ['PLANNING','ACTIVE'].includes(project.status)}
           onCreate={() => { setEditingTask(null); setTaskModalOpen(true); }} onOpen={setDetailTask}/>
       )}
 
       {activeTab === 'gantt' && (
         loading ? <div role="status" className="rounded-3xl border border-slate-100 bg-white p-12 text-center text-xs text-slate-400">Đang tải tiến độ...</div>
-          : <ProjectGantt project={project} tasks={tasks} onOpenTask={setDetailTask} onChanged={loadTasks} />
+          : <TimelineChart key={project.id} project={project} projects={[project]} tasks={tasks.filter((task) => String(task.projectId ?? task.project_id) === String(project.id))} onOpenTask={setDetailTask} onChanged={loadTasks} />
       )}
 
-      {activeTab === 'history' && <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold text-slate-800">Thành viên và quyền dự án</h3>{isProjectOperator && <button onClick={() => setMembersModalOpen(true)} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white">Quản lý thành viên</button>}</div><div className="mt-3 space-y-2">{members.map((member) => <div key={String(member.userId)} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs"><div><b>{member.fullName}</b><span className="ml-2 text-slate-400">{member.email}</span></div><span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">{String(member.userId) === String(project.leader_id ?? project.pmId) ? 'PROJECT LEADER' : member.projectRole}</span></div>)}</div></section>
-        <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm"><h3 className="text-sm font-bold text-slate-800">Lịch sử nghiệp vụ</h3><div className="mt-3 max-h-96 space-y-2 overflow-y-auto">{projectActivity.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-xs"><b>{item.action}</b><p className="mt-1 text-slate-500">{item.newValue || item.performedByName}</p><span className="mt-1 block text-[10px] text-slate-400">{item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : '—'}</span></div>)}{projectActivity.length === 0 && <p className="text-xs text-slate-400">Chưa có lịch sử thao tác.</p>}</div></section>
-      </div>}
 
-      <TaskFormModal isOpen={taskModalOpen} onClose={() => setTaskModalOpen(false)} onSubmitSuccess={saveTask} initialTask={editingTask} defaultProjectId={String(project.id)} />
+      <TaskFormModal isOpen={taskModalOpen} onClose={() => setTaskModalOpen(false)} onSubmitSuccess={saveTask} initialTask={editingTask} currentProject={project} />
       <ProjectFormModal isOpen={projectModalOpen} onClose={() => setProjectModalOpen(false)} initialProject={project} canChangeLeader={currentUser.role === 'ADMIN'} onSubmitSuccess={async (data: ProjectEditData) => { const updated = await projectApi.updateProject(project.id, data); setUpdatedProject(updated); setActivityRevision((value) => value + 1); setWorkflowNotice('Đã cập nhật dự án.'); }} />
-      <TaskDetailDrawer task={detailTask} canEdit={isProjectOperator && !projectPaused} canOverrideLock={currentUser.role === 'ADMIN'} onClose={() => setDetailTask(null)} onChanged={loadTasks}
+      <TaskDetailDrawer task={detailTask} canEdit={isProjectOperator && !projectPaused && ['PLANNING','ACTIVE'].includes(project.status)} canOverrideLock={currentUser.role === 'ADMIN' && ['PLANNING','ACTIVE'].includes(project.status)} onClose={() => setDetailTask(null)} onChanged={loadTasks}
         onEdit={(task) => { setDetailTask(null); setEditingTask(task); setTaskModalOpen(true); }} onDelete={deleteTask}/>
       {membersModalOpen && <ProjectMembersModal project={project} onClose={() => { setMembersModalOpen(false); void loadMembers(); }} />}
     </div>

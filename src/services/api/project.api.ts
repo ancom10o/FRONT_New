@@ -120,6 +120,16 @@ export const projectApi = {
     return mapProject(unwrapResponse(response.data));
   },
 
+  completeProject: async (id: number | string): Promise<Project> => {
+    const response = await apiClient.patch<ApiResponse<BackendProject>>(`/projects/${id}/complete`);
+    return mapProject(unwrapResponse(response.data));
+  },
+
+  archiveProject: async (id: number | string): Promise<Project> => {
+    const response = await apiClient.patch<ApiResponse<BackendProject>>(`/projects/${id}/archive`);
+    return mapProject(unwrapResponse(response.data));
+  },
+
   closeProject: async (id: number | string): Promise<Project> => {
     const response = await apiClient.patch<ApiResponse<BackendProject>>(`/projects/${id}/close`);
     return mapProject(unwrapResponse(response.data));

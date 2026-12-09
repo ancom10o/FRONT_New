@@ -65,7 +65,7 @@ export const ManagerTeam: React.FC = () => {
   const unassignedTaskCount = tasks.length - assignedTaskCount;
 
   return (
-    <div className="space-y-4">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
       <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><Users className="h-5 w-5" /></div>
@@ -83,9 +83,9 @@ export const ManagerTeam: React.FC = () => {
         ].map(([label, value, style]) => <div key={String(label)} className={`rounded-2xl p-4 ${style}`}><div className="text-xl font-bold">{value}</div><div className="mt-1 text-[10px] opacity-75">{String(label)}</div></div>)}
       </div>
 
-      <section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <div><h3 className="text-sm font-bold text-slate-800">Thành viên bộ phận ({visibleUsers.length})</h3><p className="mt-1 text-[10px] text-slate-400">Workload tính trên task thuộc các dự án do bạn chủ trì.</p></div>
+          <div><h3 className="text-sm font-bold text-slate-800">Thành viên bộ phận ({visibleUsers.length})</h3><p className="mt-1 text-[10px] text-slate-400">Khối lượng công việc tính trên công việc thuộc các dự án do bạn chủ trì.</p></div>
           <label className="relative block w-full sm:w-72">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên, chức vụ, email..." className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
@@ -95,7 +95,7 @@ export const ManagerTeam: React.FC = () => {
           : !hasDepartment ? <div className="p-5 text-xs text-amber-700">Tài khoản Manager chưa được gán phòng ban, nên chưa thể xác định danh sách nhân sự thuộc bộ phận.</div>
             : !visibleUsers.length ? <EmptyState title={search ? 'Không tìm thấy nhân sự' : 'Chưa có nhân sự trong bộ phận'} description={search ? 'Thử từ khóa tìm kiếm khác.' : 'Nhân sự đang hoạt động trong cùng phòng ban sẽ xuất hiện tại đây.'} />
               : (
-                <div className="overflow-x-auto">
+                <div className="bounded-list-region">
                   <table className="w-full min-w-[720px] text-left text-xs">
                     <thead className="bg-slate-50 text-slate-500"><tr><th className="px-5 py-3 font-semibold">Nhân viên</th><th className="px-4 py-3 font-semibold">Chức vụ chuyên môn</th><th className="px-4 py-3 font-semibold">Đang thực hiện</th><th className="px-4 py-3 font-semibold">Quá hạn</th><th className="px-5 py-3 font-semibold">Tổng workload</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Task, TaskStatus, GlobalFilterParams } from '../types';
 import { taskApi } from '../services/api/task.api';
 import { TaskFormData } from '../schema/task.schema';
@@ -9,21 +9,24 @@ export const useGetTasks = (params?: Partial<GlobalFilterParams>, onlyMyAssigned
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const latest = useRef(0);
   const fetchTasks = useCallback(async () => {
+    const request = ++latest.current;
     setIsLoading(true);
     setError(null);
     try {
       const data = onlyMyAssignedTasks ? await taskApi.getMyTasks() : await taskApi.getTasks(params);
-      setTasks(data);
+      if (request === latest.current) setTasks(data);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Lỗi khi tải công việc');
+      if (request === latest.current) setError(err instanceof Error ? err.message : 'Lỗi khi tải công việc');
     } finally {
-      setIsLoading(false);
+      if (request === latest.current) setIsLoading(false);
     }
   }, [params, onlyMyAssignedTasks]);
 
   useEffect(() => {
-    fetchTasks();
+    void fetchTasks();
+    return () => { latest.current++; };
   }, [fetchTasks]);
 
   return { tasks, isLoading, error, refetch: fetchTasks, setTasks };

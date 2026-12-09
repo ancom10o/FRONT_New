@@ -32,11 +32,11 @@ export const EmployeeProjects: React.FC = () => {
   }, [currentUserId]);
 
   if (selectedProject) {
-    return <ProjectWorkspace project={selectedProject} onBack={() => setSelectedProject(null)} />;
+    return <div className="h-full min-h-0 overflow-y-auto"><ProjectWorkspace project={selectedProject} onBack={() => setSelectedProject(null)} /></div>;
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><FolderKanban className="h-5 w-5" /></div>
@@ -47,11 +47,11 @@ export const EmployeeProjects: React.FC = () => {
       {error && <div role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>}
       {isLoading ? (
         <div role="status" className="rounded-3xl border border-slate-100 bg-white p-12 text-center text-xs text-slate-400">Đang tải dự án tham gia...</div>
-      ) : (
-        <section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
+      ) : error ? null : (
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
           <div className="border-b border-slate-100 px-5 py-4"><h3 className="text-sm font-bold text-slate-800">Danh sách dự án ({projects.length})</h3></div>
           {projects.length === 0 ? <EmptyState title="Chưa có dự án tham gia" description="Các dự án được phân công cho bạn sẽ xuất hiện tại đây." /> : (
-            <div className="divide-y divide-slate-100">
+            <div className="bounded-list-region divide-y divide-slate-100">
               {projects.map((project) => (
                 <div key={project.id} className="flex flex-wrap items-center gap-3 px-5 py-4 transition hover:bg-slate-50/70">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><FolderKanban className="h-5 w-5" /></div>

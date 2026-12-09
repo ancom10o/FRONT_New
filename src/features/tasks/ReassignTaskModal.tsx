@@ -48,7 +48,7 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
+      <div className="popup-panel w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -74,7 +74,8 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
           </span>
         </div>
 
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="flex min-h-0 flex-col gap-3">
+          <div className="popup-body space-y-4">
           <input type="hidden" {...register('taskId')} />
 
           <div>
@@ -112,6 +113,7 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
             {errors.reason && (
               <p className="text-red-500 text-[11px] mt-1 font-medium">{errors.reason.message}</p>
             )}
+          </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

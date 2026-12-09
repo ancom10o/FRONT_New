@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Project, GlobalFilterParams } from '../types';
 import { projectApi } from '../services/api/project.api';
 import { ProjectFormData } from '../schema/project.schema';
@@ -8,21 +8,24 @@ export const useGetProjects = (params?: Partial<GlobalFilterParams>) => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const latest = useRef(0);
   const fetchProjects = useCallback(async () => {
+    const request = ++latest.current;
     setIsLoading(true);
     setError(null);
     try {
       const data = await projectApi.getProjects(params);
-      setProjects(data);
+      if (request === latest.current) setProjects(data);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Lỗi khi tải danh sách dự án');
+      if (request === latest.current) setError(err instanceof Error ? err.message : 'Lỗi khi tải danh sách dự án');
     } finally {
-      setIsLoading(false);
+      if (request === latest.current) setIsLoading(false);
     }
   }, [params]);
 
   useEffect(() => {
-    fetchProjects();
+    void fetchProjects();
+    return () => { latest.current++; };
   }, [fetchProjects]);
 
   return { projects, isLoading, error, refetch: fetchProjects, setProjects };

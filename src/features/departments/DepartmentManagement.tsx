@@ -127,8 +127,8 @@ export const DepartmentManagement: React.FC = () => {
     const selectedManagers = departmentManagers(selectedDepartment.id);
 
     return (
-      <div className="space-y-4">
-        <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+      <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
+        <div className="shrink-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
           <button type="button" onClick={() => setSelectedDepartment(null)} className="mb-5 flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-blue-600">
             <ArrowLeft className="h-4 w-4" />Quay lại danh sách phòng ban
           </button>
@@ -146,25 +146,25 @@ export const DepartmentManagement: React.FC = () => {
 
         {error && <div role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>}
 
-        <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+        <section className="shrink-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
           <div>
             <h3 className="text-sm font-bold text-slate-800">Trưởng phòng</h3>
-            <p className="mt-1 text-xs text-slate-400">Tự động xác định từ tài khoản MANAGER đang hoạt động thuộc phòng ban.</p>
+            <p className="mt-1 text-xs text-slate-400">Người quản lý đang phụ trách phòng ban.</p>
             <p className="mt-3 text-sm font-semibold text-slate-700">{selectedManagers.length ? managerNames(selectedDepartment.id) : 'Chưa có tài khoản MANAGER trong phòng ban.'}</p>
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
           <div className="border-b border-slate-100 px-5 py-4"><h3 className="text-sm font-bold text-slate-800">Nhân sự thuộc phòng ban ({selectedUsers.length})</h3></div>
-          <div className="divide-y divide-slate-100">
+          <div className="bounded-list-region divide-y divide-slate-100">
             {selectedUsers.map((user) => (
               <div key={user.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700"><UserRound className="h-5 w-5" /></div>
                 <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold text-slate-800">{user.full_name || user.name}</div><div className="mt-1 flex items-center gap-1 truncate text-[11px] text-slate-400"><Mail className="h-3 w-3" />{user.email}</div></div>
                 <div className="grid gap-2 text-right sm:grid-cols-3 sm:gap-6">
-                  <div><div className="text-[10px] text-slate-400">Mã nhân sự (ID)</div><div className="mt-1 text-xs font-medium text-slate-700">{user.id}</div></div>
+
                   <div><div className="text-[10px] text-slate-400">Chuyên môn (CV)</div><div className="mt-1 text-xs font-medium text-slate-700">{user.specialization || '—'}</div></div>
-                  <div><div className="text-[10px] text-slate-400">Vai trò hệ thống / trạng thái</div><div className="mt-1 text-xs font-medium text-slate-700">{(user.system_role || user.role).replace(/_/g, ' ')} · Tài khoản hoạt động</div><div className="mt-1 text-[10px] text-amber-700">Trạng thái làm việc: Chờ API</div></div>
+                  <div><div className="text-[10px] text-slate-400">Vai trò hệ thống / trạng thái</div><div className="mt-1 text-xs font-medium text-slate-700">{(user.system_role || user.role).replace(/_/g, ' ')} · Tài khoản hoạt động</div></div>
                 </div>
               </div>
             ))}
@@ -176,8 +176,8 @@ export const DepartmentManagement: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-sm">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
+      <div className="shrink-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-sm font-bold text-slate-800">Phòng ban</h2></div>
           {canManageDepartments && <button onClick={openCreate} className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"><Plus className="w-4 h-4" />Thêm phòng ban</button>}
@@ -185,17 +185,17 @@ export const DepartmentManagement: React.FC = () => {
         <label className="relative mt-4 block max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm phòng ban..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400" /></label>
       </div>
 
-      {error && <div className="bg-red-50 border border-red-100 text-red-700 rounded-2xl px-4 py-3 text-xs">{error}</div>}
+      {error && <div className="shrink-0 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>}
       {loading ? (
         <div className="bg-white rounded-3xl p-16 text-center text-sm text-slate-400">Đang tải phòng ban...</div>
       ) : (
-        <section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-5 py-4">
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
+          <div className="shrink-0 border-b border-slate-100 px-5 py-4">
             <h3 className="text-sm font-bold text-slate-800">Danh sách phòng ban</h3>
           </div>
-          <div className="overflow-x-auto">
+          <div className="bounded-list-region">
             <table className="w-full min-w-[700px] text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Tên phòng ban</th>
                   <th className="px-4 py-3 font-semibold">Trưởng phòng</th>
@@ -233,10 +233,12 @@ export const DepartmentManagement: React.FC = () => {
 
       {isFormOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onMouseDown={closeForm}>
-          <form onSubmit={saveDepartment} onMouseDown={(event) => event.stopPropagation()} className="w-full max-w-lg bg-white rounded-3xl p-5 shadow-xl space-y-4">
+          <form onSubmit={saveDepartment} onMouseDown={(event) => event.stopPropagation()} className="popup-panel w-full max-w-lg bg-white rounded-3xl p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">{editing ? 'Cập nhật phòng ban' : 'Thêm phòng ban'}</h3><button type="button" onClick={closeForm} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-4 h-4" /></button></div>
+            <div className="popup-body space-y-4">
             <label className="block text-xs text-slate-500">Tên phòng ban<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:border-blue-400" /></label>
             <label className="block text-xs text-slate-500">Mô tả<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={3} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:border-blue-400 resize-none" /></label>
+            </div>
             <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={closeForm} className="px-4 py-2 bg-slate-100 rounded-xl text-xs font-semibold">Hủy</button><button disabled={isSaving} type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold disabled:opacity-60">{isSaving ? 'Đang lưu...' : 'Lưu phòng ban'}</button></div>
           </form>
         </div>

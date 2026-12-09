@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const taskSchema = z.object({
   title: z
     .string({ required_error: 'Tiêu đề công việc không được để trống' })
+    .trim()
     .min(3, 'Tiêu đề công việc phải có ít nhất 3 ký tự')
     .max(150, 'Tiêu đề không được vượt quá 150 ký tự'),
   description: z
@@ -24,10 +25,10 @@ export const taskSchema = z.object({
   }),
   startDate: z
     .string({ required_error: 'Ngày bắt đầu không được để trống' })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Định dạng ngày bắt đầu phải là YYYY-MM-DD'),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày bắt đầu hợp lệ'),
   dueDate: z
     .string({ required_error: 'Hạn chót không được để trống' })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Định dạng hạn chót phải là YYYY-MM-DD'),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn hạn hoàn thành hợp lệ'),
 }).refine((data) => data.startDate <= data.dueDate, {
   message: 'Ngày bắt đầu không được sau hạn chót',
   path: ['startDate'],

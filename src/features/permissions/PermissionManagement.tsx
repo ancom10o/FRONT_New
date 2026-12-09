@@ -7,10 +7,10 @@ import { useAuthStore } from '../../store/auth.store';
 import { useFilterStore } from '../../store/filter.store';
 
 const roles: Array<{ value: Role; label: string; description: string }> = [
-  { value: 'ADMIN', label: 'Admin', description: 'Toàn quyền quản trị hệ thống' },
+  { value: 'ADMIN', label: 'Quản trị viên', description: 'Toàn quyền quản trị hệ thống' },
   { value: 'HR', label: 'Quản lý nhân sự (HR)', description: 'Quản lý tài khoản, hồ sơ, phòng ban và yêu cầu nhân sự; không xem theo dõi hiệu suất hoặc cấp vai trò Admin' },
-  { value: 'MANAGER', label: 'Manager', description: 'Quản lý dự án, công việc và nhân sự; vai trò phụ trách được gán riêng theo từng dự án' },
-  { value: 'EMPLOYEE', label: 'Employee', description: 'Thực hiện và cập nhật công việc được giao' },
+  { value: 'MANAGER', label: 'Quản lý', description: 'Quản lý dự án, công việc và nhân sự; vai trò phụ trách được gán riêng theo từng dự án' },
+  { value: 'EMPLOYEE', label: 'Nhân viên', description: 'Thực hiện và cập nhật công việc được giao' },
 ];
 
 export const PermissionManagement: React.FC = () => {
@@ -77,7 +77,7 @@ export const PermissionManagement: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
       <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><ShieldCheck className="w-5 h-5" /></div>
@@ -92,10 +92,10 @@ export const PermissionManagement: React.FC = () => {
       {error && <div className="bg-red-50 border border-red-100 text-red-700 rounded-2xl px-4 py-3 text-xs">{error}</div>}
       {success && <div className="bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-2xl px-4 py-3 text-xs">{success}</div>}
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="xl:col-span-2 bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden xl:grid-cols-3">
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm xl:col-span-2">
           <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-800">Nhân sự ({visibleUsers.length})</h3></div>
-          <div className="divide-y divide-slate-100">
+          <div className="bounded-list-region divide-y divide-slate-100">
             {visibleUsers.map((user) => {
               const currentRole = user.system_role || user.role;
               const department = departments.find((item) => String(item.id) === String(user.departmentId ?? user.department_id));
@@ -109,6 +109,7 @@ export const PermissionManagement: React.FC = () => {
                     <div className="min-w-0"><div className="text-sm font-bold text-slate-800 truncate">{user.full_name || user.name}{isCurrentAccount && <span className="ml-2 text-[10px] text-blue-600">(Tài khoản hiện tại)</span>}</div><div className="text-[11px] text-slate-400 truncate">{user.email} • {department?.name || 'Chưa có phòng ban'}</div></div>
                   </div>
                   <select
+                    aria-label={`Vai trò của ${user.full_name || user.name}`}
                     value={currentRole}
                     disabled={savingId === user.id || isCurrentAccount || isLockedAdmin}
                     onChange={(event) => updateRole(user, event.target.value as Role)}
@@ -124,7 +125,7 @@ export const PermissionManagement: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5">
+        <div className="min-h-0 overflow-y-auto bg-white rounded-3xl border border-slate-100 shadow-sm p-5">
           <h3 className="text-sm font-bold text-slate-800">Mô tả vai trò</h3>
           <div className="space-y-3 mt-4">
             {roles.map((role) => (

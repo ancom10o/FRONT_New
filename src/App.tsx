@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { LoginView } from './features/auth/LoginView';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
-import { PageHeader } from './components/layout/PageHeader';
 import { useAuthStore } from './store/auth.store';
 import { PMOverview } from './features/dashboard/PMOverview';
 import { EmployeeOverview } from './features/dashboard/EmployeeOverview';
@@ -46,20 +45,56 @@ export const App: React.FC = () => {
   const activeTab = useAuthStore(s => s.activeTab);
   const [loggedIn, setLoggedIn] = useState(() => Boolean(localStorage.getItem('accessToken')));
   const [restoring, setRestoring] = useState(() => Boolean(localStorage.getItem('accessToken')));
+  const [restoreError, setRestoreError] = useState('');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  useEffect(() => {
+    const expire = () => { setLoggedIn(false); setSessionExpired(true); };
+    window.addEventListener('session-expired', expire);
+    return () => window.removeEventListener('session-expired', expire);
+  }, []);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => { setMobileMenuOpen(false); }, [activeTab, loggedIn]);
   useEffect(() => {
     if (!localStorage.getItem('accessToken')) { setRestoring(false); return; }
+    let active = true;
+    setRestoring(true);
+    setRestoreError('');
     authApi.getCurrentUser().then(current => {
+      if (!active) return;
       const user: User = { id: current.userId, full_name: current.fullName, name: current.fullName, email: current.email, department_id: current.departmentId ?? 0, departmentId: current.departmentId ?? 0, system_role: current.systemRole as Role, role: current.systemRole as Role, status: 'ACTIVE' };
       setCurrentUser(user); setLoggedIn(true);
-    }).catch(() => { localStorage.removeItem('accessToken'); setLoggedIn(false); }).finally(() => setRestoring(false));
-  }, [setCurrentUser]);
+    }).catch(() => {
+      if (!active) return;
+      if (localStorage.getItem('accessToken')) setRestoreError('Chưa thể tải tài khoản. Kiểm tra kết nối rồi thử lại.');
+      else setLoggedIn(false);
+    }).finally(() => { if (active) setRestoring(false); });
+    return () => { active = false; };
+  }, [setCurrentUser, restoreAttempt]);
   if (restoring) return <div className="grid min-h-screen place-items-center bg-slate-50 text-sm text-slate-500">Đang khôi phục phiên đăng nhập...</div>;
-  if (!loggedIn) return <LoginView onLoggedIn={() => setLoggedIn(true)} />;
+  if (restoreError) return <main className="grid min-h-dvh place-items-center bg-slate-50 p-4">
+    <div role="alert" className="space-y-3 text-sm">{restoreError}
+      <div className="flex gap-4"><button onClick={() => setRestoreAttempt(value => value + 1)} className="font-semibold text-blue-700">Thử lại</button>
+        <button onClick={() => { localStorage.removeItem('accessToken'); setRestoreError(''); setLoggedIn(false); }}>Đăng nhập lại</button></div>
+    </div></main>;
+  if (!loggedIn) return <LoginView notice={sessionExpired ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : undefined} onLoggedIn={() => { setSessionExpired(false); setLoggedIn(true); }} />;
   const logout = () => { localStorage.removeItem('accessToken'); setLoggedIn(false); };
   const isPortfolioGantt = activeTab === 'timeline' || activeTab === 'gantt';
-  return <div className="min-h-screen bg-[#f4f7fb] text-slate-800"><Sidebar collapsed={collapsed} mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} onToggle={() => setCollapsed(value => !value)} /><div className={`min-h-screen transition-all ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[272px]'}`}><Header onLogout={logout} menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(value => !value)} /><main id="main-content" className={`mx-auto px-4 sm:px-7 ${activeTab === 'messages' ? 'flex h-[calc(100dvh-80px)] min-h-0 max-w-[1680px] flex-col overflow-hidden py-4' : isPortfolioGantt ? 'max-w-none py-4' : 'max-w-[1680px] py-6'}`}><PageHeader /><Screen /></main></div></div>;
+  const isViewportList = isPortfolioGantt || ['members', 'manager-team', 'departments', 'permissions', 'projects', 'employee-projects', 'tasks', 'alerts'].includes(activeTab);
+  const isViewportContent = isViewportList || activeTab === 'messages';
+  return (
+    <div className="h-dvh min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-800">
+      <Sidebar collapsed={collapsed} mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} onToggle={() => setCollapsed(value => !value)} />
+      <div className={`flex h-full min-h-0 flex-col transition-all ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[272px]'}`}>
+        <div className="shrink-0"><Header onLogout={logout} menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(value => !value)} /></div>
+        <main id="main-content" className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden px-4 py-3 sm:px-7 ${activeTab === 'messages' || isPortfolioGantt ? 'max-w-none' : 'max-w-[1680px]'}`}>
+          <div data-screen={activeTab} className={`min-h-0 flex-1 ${isViewportContent ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
+            <Screen />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
 };
 export default App;

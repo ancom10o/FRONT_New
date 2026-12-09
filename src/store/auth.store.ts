@@ -18,10 +18,12 @@ interface AuthState {
   currentUser: User;
   adminArea: AdminArea;
   activeTab: string;
+  notificationTarget: { taskId?: string; projectId?: string; taskProjectId?: string; conversationId?: string; messageId?: string; profileRequestId?: string } | null;
   setCurrentUser: (user: User) => void;
   setRole: (role: Role) => void;
   setAdminArea: (area: AdminArea) => void;
   setActiveTab: (tab: string) => void;
+  setNotificationTarget: (target: { taskId?: string; projectId?: string; taskProjectId?: string; conversationId?: string; messageId?: string; profileRequestId?: string } | null) => void;
   isAdmin: () => boolean;
   canManageProject: () => boolean;
   canCreateProject: () => boolean;
@@ -38,6 +40,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   currentUser: guestUser,
   adminArea: 'PROJECTS',
   activeTab: 'project-overview',
+  notificationTarget: null,
 
   setCurrentUser: (user: User) => set({ currentUser: user, adminArea: 'PROJECTS', activeTab: getDefaultTab(user.role) }),
 
@@ -51,6 +54,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setActiveTab: (tab: string) => set({ activeTab: tab }),
+  setNotificationTarget: (target) => set({ notificationTarget: target }),
 
   // Role-based security checks
   isAdmin: () => get().currentUser.role === 'ADMIN',

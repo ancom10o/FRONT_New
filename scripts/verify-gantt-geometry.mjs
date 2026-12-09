@@ -21,7 +21,7 @@ try {
   assert.equal(getPixelsPerDay('day'), 42); assert.equal(getPixelsPerDay('week'), 22); assert.equal(getPixelsPerDay('month'), 8);
   const weekRange = createGanttRange('week', new Date('2026-11-15T00:00:00Z'));
   assert.equal(weekRange.start.getUTCDay(), 1, 'Range tuần phải bắt đầu vào thứ Hai');
-  assert.ok((new Date('2026-11-15T00:00:00Z').getTime() - weekRange.start.getTime()) / 86_400_000 <= 6, 'Hôm nay phải nằm trong 7 ngày đầu của timeline tuần');
+  assert.equal(weekRange.start.toISOString().slice(0, 10), '2026-09-14', 'Hiển thị cả tám tuần trước tuần đang chọn');
   const weeks = createUtcWeekGroups(weekRange.start, weekRange.end);
   assert.equal(weeks.length, 16, 'Range Tuần 112 ngày phải có 16 nhóm tuần');
   assert.ok(weeks.every((week) => week.dayCount === 7), 'Mỗi nhóm tuần phải chứa đúng 7 cột ngày');

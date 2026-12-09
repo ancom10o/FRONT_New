@@ -83,7 +83,7 @@ export const aiApi = {
       dependencyTaskTitles: task.dependencyTaskTitles || [],
     }));
     if (phases.length === 0 && suggestedTasks.length === 0) {
-      throw new Error('API không trả về giai đoạn hoặc công việc đề xuất.');
+      throw new Error('Chưa tạo được kế hoạch. Vui lòng bổ sung yêu cầu và thử lại.');
     }
     return {
       projectName: data.projectName || payload.projectName,

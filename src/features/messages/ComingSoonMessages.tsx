@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../components/common/displayLabel';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Building2, FileText, FolderKanban, Paperclip, PanelRightClose, PanelRightOpen, Search, Send, UserRound } from 'lucide-react';
 import { chatApi, ChatConversation, ChatMessage } from '../../services/api/chat.api';
@@ -9,10 +10,25 @@ import { Project, User } from '../../types';
 
 type Member = { userId: number; fullName: string; email?: string };
 
+const renderMentionedContent = (content: string, mentionNames: string[], hasMentions: boolean) => {
+  const names = Array.from(new Set(mentionNames.filter(Boolean))).sort((a, b) => b.length - a.length);
+  const candidates = [...(hasMentions ? ['all'] : []), ...names];
+  if (!candidates.length) return content;
+  const escaped = candidates.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const mentionPattern = new RegExp(`(@(?:${escaped.join('|')}))(?=$|[\\s.,!?;:])`, 'gi');
+  const mentionTokens = new Set(candidates.map((name) => `@${name}`.toLocaleLowerCase()));
+  const parts = content.split(mentionPattern);
+  return parts.map((part, index) => mentionTokens.has(part.toLocaleLowerCase())
+    ? <strong key={`${index}-${part}`} className="font-bold underline decoration-current/40 underline-offset-2">{part}</strong>
+    : part);
+};
+
 export const ComingSoonMessages: React.FC = () => {
   const me = useAuthStore((s) => s.currentUser);
   const [items, setItems] = useState<ChatConversation[]>([]);
   const [selected, setSelected] = useState<ChatConversation | null>(null);
+  const notificationTarget = useAuthStore((state) => state.notificationTarget);
+  const setNotificationTarget = useAuthStore((state) => state.setNotificationTarget);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -49,6 +65,23 @@ export const ComingSoonMessages: React.FC = () => {
   }, [me.id]);
 
   useEffect(() => {
+    const targetConversationId = Number(notificationTarget?.conversationId);
+    if (!targetConversationId || !items.length) return;
+    const target = items.find((item) => item.id === targetConversationId);
+    if (!target) return;
+    void choose(target).then(() => {
+      const targetMessageId = notificationTarget?.messageId;
+      if (targetMessageId) {
+        followLatestRef.current = false;
+        window.setTimeout(() => document.getElementById(`chat-message-${targetMessageId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+      }
+      setNotificationTarget(null);
+    });
+  }, [notificationTarget, items]);
+
+
+
+  useEffect(() => {
     if (conversationId === undefined) return;
     let stopped = false;
     let loadingHistory = false;
@@ -59,6 +92,7 @@ export const ComingSoonMessages: React.FC = () => {
       try {
         const result = await chatApi.messages(conversationId);
         if (!stopped && activeConversation.current === conversationId && revision === messageRevision.current) {
+          if (notificationTarget?.messageId) followLatestRef.current = false;
           setMessages(result);
         }
       } catch (error) {
@@ -72,7 +106,7 @@ export const ComingSoonMessages: React.FC = () => {
     void refreshHistory();
     const timer = window.setInterval(refreshHistory, 5000);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [conversationId]);
+  }, [conversationId, notificationTarget?.messageId]);
 
   useEffect(() => {
     if (!selected) return;
@@ -176,7 +210,7 @@ export const ComingSoonMessages: React.FC = () => {
           <button type="button" onClick={() => { setShowConversationOnMobile(false); setDetails(false); }} aria-label="Về danh sách hội thoại" className="shrink-0 rounded-lg p-2 hover:bg-slate-100 lg:hidden"><ArrowLeft className="h-5 w-5" /></button>
           <div className="min-w-0 flex-1"><b className="block truncate text-sm">{selected.title}</b><p className="text-[11px] text-slate-400">{selected.type === 'PROJECT' ? 'Nhóm trao đổi dự án' : selected.type === 'DEPARTMENT' ? 'Nhóm trao đổi phòng ban' : selected.subtitle}</p></div><button onClick={() => setDetails((x) => !x)} title="Mở thông tin hội thoại" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100">{details ? <PanelRightClose className="h-5 w-5"/> : <PanelRightOpen className="h-5 w-5"/>}</button></header>
         <div className={`relative grid min-h-0 flex-1 ${details ? 'lg:grid-cols-[minmax(0,1fr)_280px]' : ''}`}><div className="flex min-h-0 min-w-0 flex-col">
-          <div ref={messageListRef} onScroll={(event) => { const list = event.currentTarget; followLatestRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80; }} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50/40 p-5">{error && <p className="rounded bg-red-50 p-2 text-xs text-red-700">{error}</p>}{messages.map((m) => <div key={m.id} className={`flex items-start gap-2 ${String(m.senderId) === String(me.id) ? 'justify-end' : 'justify-start'}`}><span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 text-[10px] font-bold text-blue-700">{m.senderAvatarUrl ? <img src={m.senderAvatarUrl} alt="" className="h-full w-full object-cover"/> : m.senderName.trim().slice(0, 1).toUpperCase()}</span><div className={`min-w-0 max-w-[75%] rounded-2xl px-3 py-2 text-xs ${String(m.senderId) === String(me.id) ? 'bg-blue-600 text-white' : 'bg-white shadow-sm'}`}><b className="block text-[10px] opacity-70">{m.senderName}</b><p className="break-words whitespace-pre-wrap">{m.content}</p>{m.attachments.map((a) => <a key={a.id} href={`/api/attachments/download/${a.id}`} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1 underline"><FileText className="h-3 w-3"/>{a.fileName}</a>)}<time className="mt-1 block text-[9px] opacity-70">{new Date(m.createdAt).toLocaleString('vi-VN')}</time></div></div>)}</div>
+          <div ref={messageListRef} onScroll={(event) => { const list = event.currentTarget; followLatestRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80; }} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50/40 p-5">{error && <p className="rounded bg-red-50 p-2 text-xs text-red-700">{error}</p>}{messages.map((m) => { const mentionedIds = new Set(m.mentionedUserIds.map(String)); const mentionNames = members.filter((member) => mentionedIds.has(String(member.userId))).map((member) => member.fullName); return <div id={`chat-message-${m.id}`} key={m.id} className={`flex items-start gap-2 ${String(m.senderId) === String(me.id) ? 'justify-end' : 'justify-start'}`}><span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 text-[10px] font-bold text-blue-700">{m.senderAvatarUrl ? <img src={m.senderAvatarUrl} alt="" className="h-full w-full object-cover"/> : m.senderName.trim().slice(0, 1).toUpperCase()}</span><div className={`min-w-0 max-w-[75%] rounded-2xl px-3 py-2 text-xs ${String(m.senderId) === String(me.id) ? 'bg-blue-600 text-white' : 'bg-white shadow-sm'}`}><b className="block text-[10px] opacity-70">{m.senderName}</b><p className="break-words whitespace-pre-wrap">{renderMentionedContent(m.content, mentionNames, m.mentionedUserIds.length > 0)}</p>{m.attachments.map((a) => <a key={a.id} href={`/api/attachments/download/${a.id}`} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1 underline"><FileText className="h-3 w-3"/>{a.fileName}</a>)}<time className="mt-1 block text-[9px] opacity-70">{formatDateTime(m.createdAt)}</time></div></div>; })}</div>
           <footer className="relative border-t p-4">
             {mentionQuery !== null && <div className="absolute bottom-full left-4 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"><p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Nhắc trong nhóm</p><button onMouseDown={(e) => e.preventDefault()} onClick={() => applyMention('all', members.filter((m) => String(m.userId) !== String(me.id)).map((m) => m.userId))} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-blue-50"><span className="grid h-7 w-7 place-items-center rounded-full bg-blue-100 font-bold text-blue-600">@</span><span><b>@all</b><small className="block text-[10px] text-slate-400">Nhắc toàn bộ thành viên</small></span></button>{mentionCandidates.filter((m) => String(m.userId) !== String(me.id)).map((m) => <button key={m.userId} onMouseDown={(e) => e.preventDefault()} onClick={() => applyMention(m.fullName, [m.userId])} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-blue-50"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 font-bold text-slate-600">{m.fullName.charAt(0)}</span><span><b>{m.fullName}</b><small className="block text-[10px] text-slate-400">{m.email}</small></span></button>)}</div>}
             <div className="flex gap-2"><input ref={fileRef} type="file" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); e.currentTarget.value = ''; }}/><button onClick={() => fileRef.current?.click()} className="rounded-xl border px-2 text-slate-500"><Paperclip className="h-4 w-4"/></button><input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void send(); } }} placeholder={selected.type !== 'DIRECT' ? 'Nhập tin nhắn... Gõ @ để nhắc người' : 'Nhập tin nhắn...'} className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs"/><button onClick={() => void send()} className="rounded-xl bg-blue-600 px-3 text-white"><Send className="h-4 w-4"/></button></div>

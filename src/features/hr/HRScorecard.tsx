@@ -19,7 +19,7 @@ export const HRScorecard: React.FC = () => {
       {isLoading ? (
         <SkeletonTable rows={5} cols={9} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="bounded-list-region">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 font-medium">
@@ -29,7 +29,7 @@ export const HRScorecard: React.FC = () => {
                 <th className="pb-3 font-semibold text-center">Tổng việc</th>
                 <th className="pb-3 font-semibold text-center">Hoàn thành</th>
                 <th className="pb-3 font-semibold text-center">Đúng hạn</th>
-                <th className="pb-3 font-semibold text-center">Trễ deadline</th>
+                <th className="pb-3 font-semibold text-center">Trễ hạn hoàn thành</th>
                 <th className="pb-3 font-semibold text-center">Trễ TB (ngày)</th>
                 <th className="pb-3 font-semibold text-center">Trọng số TB</th>
               </tr>

@@ -9,7 +9,7 @@ export const HRTaskList: React.FC = () => {
     <div className="bg-white/90 backdrop-blur-md border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold text-slate-800">Danh sách công việc vi phạm deadline</h2>
+          <h2 className="text-sm font-bold text-slate-800">Danh sách công việc vi phạm hạn hoàn thành</h2>
         </div>
         <span className="text-xs font-semibold px-2.5 py-1 bg-rose-50 text-rose-600 rounded-xl">
           {violations.length} công việc vi phạm
@@ -19,7 +19,7 @@ export const HRTaskList: React.FC = () => {
       {isLoading ? (
         <SkeletonTable rows={4} cols={7} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="bounded-list-region">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 font-medium">

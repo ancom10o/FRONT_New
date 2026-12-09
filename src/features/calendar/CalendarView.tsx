@@ -14,7 +14,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
   const [tasks, setTasks] = useState<Task[]>([]);
   const [month, setMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState('');
-  const [periodView, setPeriodView] = useState<'month' | 'week'>('month');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -48,15 +47,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
   }, [assigneeId, managerId]);
 
   const days = useMemo(() => {
-    if (periodView === 'week') {
-      const start = new Date(month);
-      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-      return Array.from({ length: 7 }, (_, index) => {
-        const date = new Date(start);
-        date.setDate(start.getDate() + index);
-        return date;
-      });
-    }
     const year = month.getFullYear();
     const monthIndex = month.getMonth();
     const count = new Date(year, monthIndex + 1, 0).getDate();
@@ -65,13 +55,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
       ...Array.from({ length: firstOffset }, () => null),
       ...Array.from({ length: count }, (_, index) => new Date(year, monthIndex, index + 1)),
     ];
-  }, [month, periodView]);
+  }, [month]);
   const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const selectedTasks = tasks.filter((task) => (task.deadline || '').slice(0, 10) === selectedDate);
-  const monthLabel = periodView === 'week'
-    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(days.find(Boolean) || month)
-      + ' – ' + new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(days.filter(Boolean).slice(-1)[0] || month)
-    : new Intl.DateTimeFormat('vi-VN', { month: 'long', year: 'numeric' }).format(month);
+  const monthLabel = new Intl.DateTimeFormat('vi-VN', { month: 'long', year: 'numeric' }).format(month);
 
   return (
     <div className="grid lg:grid-cols-[1fr_320px] gap-4">
@@ -79,12 +66,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
         <div className="flex justify-between items-center mb-4">
           <div><h2 className="font-bold flex gap-2 items-center"><CalendarIcon className="w-4 h-4 text-blue-600" />{managerId ? 'Lịch làm việc' : assigneeId ? 'Lịch cá nhân' : 'Lịch công việc'} - {monthLabel}</h2></div>
           <div className="flex flex-wrap justify-end gap-2">
-            <div className="flex rounded-xl bg-slate-100 p-0.5">
-              <button type="button" aria-pressed={periodView === 'week'} className={`rounded-lg px-2.5 py-1.5 text-[11px] ${periodView === 'week' ? 'bg-white font-semibold text-blue-700 shadow-sm' : 'text-slate-500'}`} onClick={() => setPeriodView('week')}>Tuần</button>
-              <button type="button" aria-pressed={periodView === 'month'} className={`rounded-lg px-2.5 py-1.5 text-[11px] ${periodView === 'month' ? 'bg-white font-semibold text-blue-700 shadow-sm' : 'text-slate-500'}`} onClick={() => setPeriodView('month')}>Tháng</button>
-            </div>
-            <button className="px-3 py-1.5 bg-slate-100 rounded-xl text-xs" onClick={() => setMonth(periodView === 'week' ? new Date(month.getFullYear(), month.getMonth(), month.getDate() - 7) : new Date(month.getFullYear(), month.getMonth() - 1, 1))}>{periodView === 'week' ? 'Tuần trước' : 'Tháng trước'}</button>
-            <button className="px-3 py-1.5 bg-slate-100 rounded-xl text-xs" onClick={() => setMonth(periodView === 'week' ? new Date(month.getFullYear(), month.getMonth(), month.getDate() + 7) : new Date(month.getFullYear(), month.getMonth() + 1, 1))}>{periodView === 'week' ? 'Tuần sau' : 'Tháng sau'}</button>
+            <button className="px-3 py-1.5 bg-slate-100 rounded-xl text-xs" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Tháng trước</button>
+            <button className="px-3 py-1.5 bg-slate-100 rounded-xl text-xs" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>Tháng sau</button>
           </div>
         </div>
         {error && <div role="alert" className="mb-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
@@ -96,7 +79,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
             const key = day ? dateKey(day) : '';
             const count = day ? tasks.filter((task) => (task.deadline || '').slice(0, 10) === key).length : 0;
             return <button key={index} disabled={!day} onClick={() => day && setSelectedDate(key)} className={`h-20 border rounded-xl p-2 text-left ${day && selectedDate === key ? 'border-blue-500 bg-blue-50' : 'border-slate-100'} ${!day ? 'invisible' : ''}`}>
-              {day && <><strong>{periodView === 'week' ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(day) : day.getDate()}</strong>{count > 0 && <span className="block mt-3 text-[10px] text-blue-600">{count} công việc</span>}</>}
+              {day && <><strong>{day.getDate()}</strong>{count > 0 && <span className="block mt-3 text-[10px] text-blue-600">{count} công việc</span>}</>}
             </button>;
           })}
         </div>

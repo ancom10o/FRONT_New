@@ -35,18 +35,33 @@ export interface ApiResponse<T> {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiResponse<unknown>>) => {
-    const message =
-      error.response?.data?.message ||
-      (error.response?.status === 401 ? 'Phiên đăng nhập không hợp lệ hoặc tài khoản chưa được cấp quyền.' : undefined) ||
-      (error.response?.status === 403 ? 'Tài khoản không có quyền thực hiện thao tác này.' : undefined) ||
-      error.message;
+    const status = error.response?.status;
+    const login = error.config?.url === '/auth/login';
+    const messages: Record<number, string> = {
+      400: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.',
+      401: login ? 'Email hoặc mật khẩu chưa đúng.' : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      403: 'Bạn chưa có quyền thực hiện thao tác này.',
+      404: 'Không tìm thấy nội dung này. Vui lòng tải lại danh sách.',
+      409: 'Thông tin bị trùng hoặc đã thay đổi. Vui lòng kiểm tra lại.',
+      413: 'Tệp quá lớn. Vui lòng chọn tệp nhỏ hơn.',
+      422: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại trước khi lưu.',
+      429: 'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
+    };
+    const message = !status
+      ? 'Chưa thể kết nối. Vui lòng kiểm tra mạng và thử lại.'
+      : messages[status] ?? 'Chưa thể xử lý yêu cầu. Vui lòng thử lại sau.';
+    if (status === 401 && !login && localStorage.getItem('accessToken') &&
+        error.config?.headers?.Authorization === 'Bearer ' + localStorage.getItem('accessToken')) {
+      localStorage.removeItem('accessToken');
+      window.dispatchEvent(new Event('session-expired'));
+    }
     return Promise.reject(new Error(message));
   }
 );
 
 export const unwrapResponse = <T>(response: ApiResponse<T>): T => {
   if (!response.success) {
-    throw new Error(response.message || 'Backend xử lý yêu cầu thất bại');
+    throw new Error('Chưa thể xử lý yêu cầu. Vui lòng kiểm tra thông tin và thử lại.');
   }
   return response.data;
 };

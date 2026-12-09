@@ -15,18 +15,21 @@ export interface UtcWeekGroup { start: Date; endInclusive: Date; dayCount: numbe
 export const createUtcWeekGroups = (rangeStart: Date, rangeEndExclusive: Date): UtcWeekGroup[] => {
   if (rangeEndExclusive <= rangeStart) return [];
   const groups: UtcWeekGroup[] = [];
-  const totalDays = differenceInUtcDays(rangeEndExclusive, rangeStart);
-  for (let offset = 0; offset < totalDays; offset += 7) {
-    const start = addUtcDays(rangeStart, offset);
-    const dayCount = Math.min(7, totalDays - offset);
-    groups.push({ start, endInclusive: addUtcDays(start, dayCount - 1), dayCount });
+  let weekStart = startOfUtcWeek(rangeStart);
+  while (weekStart < rangeEndExclusive) {
+    const visibleStart = weekStart < rangeStart ? rangeStart : weekStart;
+    const weekEndExclusive = addUtcDays(weekStart, 7);
+    const visibleEndExclusive = weekEndExclusive > rangeEndExclusive ? rangeEndExclusive : weekEndExclusive;
+    const dayCount = differenceInUtcDays(visibleEndExclusive, visibleStart);
+    if (dayCount > 0) groups.push({ start: visibleStart, endInclusive: addUtcDays(visibleStart, dayCount - 1), dayCount });
+    weekStart = weekEndExclusive;
   }
   return groups;
 };
 export const getPixelsPerDay = (scale: GanttScale) => scale === 'day' ? 42 : scale === 'week' ? 22 : 8;
 export const createGanttRange = (scale: GanttScale, center: Date) => {
   if (scale === 'day') { const start = startOfUtcWeek(addUtcDays(center, -7)); return { start, end: addUtcDays(start, 42) }; }
-  if (scale === 'week') { const start = startOfUtcWeek(center); return { start, end: addUtcDays(start, 112) }; }
+  if (scale === 'week') { const start = addUtcDays(startOfUtcWeek(center), -56); return { start, end: addUtcDays(start, 112) }; }
   const start = new Date(Date.UTC(center.getUTCFullYear(), center.getUTCMonth() - 2, 1));
   return { start, end: new Date(Date.UTC(center.getUTCFullYear(), center.getUTCMonth() + 13, 1)) };
 };

@@ -6,13 +6,14 @@ import { Role, User } from '../../types';
 import { mockCoreApi, USE_MOCK_API } from '../../mocks/mockApi';
 
 interface LoginViewProps {
+  notice?: string;
   onLoggedIn: () => void;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn, notice }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(notice || '');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -59,8 +60,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
               <Building2 className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <p className="font-bold tracking-tight">Enterprise Task</p>
-              <p className="text-xs text-blue-100">Management Workspace</p>
+              <p className="font-bold tracking-tight">Nexora</p>
+              <p className="text-xs text-blue-100">Không gian làm việc</p>
             </div>
           </div>
 
@@ -89,7 +90,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn }) => {
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-200">
                 <Building2 className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span className="font-bold text-slate-800">Enterprise Task</span>
+              <span className="font-bold text-slate-800">Nexora</span>
             </div>
 
             <form onSubmit={submit} className="space-y-6 animate-fade-in motion-reduce:animate-none" aria-label="Đăng nhập hệ thống">

@@ -24,6 +24,7 @@ type HeaderTick = { key: string; label: string; left: number; width: number };
 const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scale, rangeStart, rangeEnd, collapsedProjects, onToggleProject, onOpenProject, onOpenTask, onRescheduleTask, canReschedule }) => {
   const listWidth = mode === 'portfolio' ? 300 : 330;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const horizontalScrollRef = useRef<HTMLDivElement>(null);
   const pixelsPerDay = getPixelsPerDay(scale);
   const dayCount = differenceInUtcDays(rangeEnd, rangeStart);
   const timelineWidth = Math.max(760, dayCount * pixelsPerDay);
@@ -62,11 +63,25 @@ const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scal
   const today = parseDateKeyUtc(new Date().toISOString()); const todayLeft = today ? x(today) : -1;
   useEffect(() => { scrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [rangeStart, scale]);
 
-  const viewportHeight = mode === 'portfolio' ? 'calc(100vh - 154px)' : `min(calc(100vh - 250px), ${Math.max(300, naturalHeight)}px)`;
-  return <div ref={scrollRef} className="relative overflow-auto rounded-2xl border border-slate-200 bg-white overscroll-contain" style={{ height: viewportHeight, minHeight: mode === 'portfolio' ? 420 : undefined, scrollbarGutter: 'stable', contain: 'layout paint' }}>
+  const viewportHeight = `min(calc(100dvh - 250px), ${Math.max(300, naturalHeight)}px)`;
+  return <div className={`min-w-0 ${mode === 'portfolio' ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
+    <div
+      ref={horizontalScrollRef}
+      onScroll={(event) => { if (scrollRef.current) scrollRef.current.scrollLeft = event.currentTarget.scrollLeft; }}
+      className="h-4 shrink-0 overflow-x-auto overflow-y-hidden rounded-t-xl border border-b-0 border-slate-200 bg-slate-50"
+      aria-label="Cuộn timeline theo chiều ngang"
+    >
+      <div style={{ width: listWidth + timelineWidth, height: 1 }} />
+    </div>
+    <div
+      ref={scrollRef}
+      onScroll={(event) => { if (horizontalScrollRef.current) horizontalScrollRef.current.scrollLeft = event.currentTarget.scrollLeft; }}
+      className={`relative overflow-x-hidden overflow-y-auto rounded-b-2xl border border-slate-200 bg-white overscroll-contain ${mode === 'portfolio' ? 'min-h-0 flex-1' : ''}`}
+      style={{ height: mode === 'portfolio' ? undefined : viewportHeight, scrollbarGutter: 'stable', contain: 'layout paint' }}
+    >
     <div className="min-w-max" style={{ width: listWidth + timelineWidth }}>
       <div className="sticky top-0 z-30 grid border-b border-slate-200 bg-white" style={{ gridTemplateColumns: `${listWidth}px ${timelineWidth}px`, height: HEADER_HEIGHT }}>
-        <div className="sticky left-0 z-40 flex items-center border-r border-slate-200 bg-slate-50 px-4"><div><b className="block text-[12px] text-slate-700">{mode === 'portfolio' ? 'Dự án & công việc' : 'Công việc'}</b><span className="text-[10px] text-slate-400">{tasks.length} Task</span></div></div>
+        <div className="sticky left-0 z-40 flex items-center border-r border-slate-200 bg-slate-50 px-4"><div><b className="block text-[12px] text-slate-700">{mode === 'portfolio' ? 'Dự án & công việc' : 'Công việc'}</b><span className="text-[10px] text-slate-400">{tasks.length} Công việc</span></div></div>
         <div className="relative overflow-hidden bg-slate-50"><div className="relative h-10 border-b border-slate-200">{primaryTicks.map((tick) => <div key={tick.key} className="absolute inset-y-0 flex items-center justify-center overflow-hidden border-l border-slate-200 px-2 text-[10px] font-bold capitalize text-slate-600" style={{ left: tick.left, width: tick.width }}>{tick.label}</div>)}</div><div className="relative h-[51px]">{secondaryTicks.map((tick) => <div key={tick.key} className="absolute inset-y-0 flex items-center justify-center overflow-hidden border-l border-slate-200 text-[9px] font-semibold text-slate-400" style={{ left: tick.left, width: tick.width }}>{tick.label}</div>)}</div></div>
       </div>
       <div className="relative">
@@ -76,6 +91,7 @@ const WorkSphereGanttComponent: React.FC<Props> = ({ mode, projects, tasks, scal
           {!isCollapsed && projectTasks.map((task) => { const geometry = taskGeometry.get(String(task.id)); return <div key={task.id} className="grid border-b border-slate-100" style={{ gridTemplateColumns: `${listWidth}px ${timelineWidth}px`, height: TASK_ROW_HEIGHT }}><button onClick={() => onOpenTask(task)} className="sticky left-0 z-20 flex min-w-0 items-center gap-2.5 border-r border-slate-200 bg-white px-4 text-left hover:bg-blue-50"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${(colors[task.status] ?? colors.TODO).dot}`} /><div className="min-w-0 flex-1"><div className="truncate text-[11px] font-semibold text-slate-700">{task.title}</div><div className="mt-1 flex items-center gap-1 truncate text-[9px] text-slate-400"><UserRound className="h-3 w-3" />{task.assigneeName || 'Chưa phân công'} · {(labels[task.status] ?? 'Chưa rõ trạng thái')}</div></div></button><div className="relative overflow-hidden" style={{ width: timelineWidth, height: TASK_ROW_HEIGHT, backgroundImage: grid }}>{geometry && <>{(task.dependencyIds?.length || 0) > 0 && <span title={`Phụ thuộc ${task.dependencyIds?.length} Task`} className="absolute top-1/2 border-t border-dashed border-violet-300" style={{ left: Math.max(0, geometry.left - 28), width: Math.min(28, geometry.left) }} />}<button type="button" onClick={() => onOpenTask(task)} onDoubleClick={() => canReschedule?.(task) && onRescheduleTask?.(task)} title={`${task.title}\n${dateVi(task.startDate || task.start_date)} – ${dateVi(task.deadline || task.dueDate)}\n${task.assigneeName || 'Chưa phân công'} · ${(labels[task.status] ?? 'Chưa rõ trạng thái')}`} className={`absolute top-1/2 z-10 flex -translate-y-1/2 items-center overflow-hidden rounded-lg text-white shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md ${(colors[task.status] ?? colors.TODO).bar} ${geometry.clippedStart ? 'rounded-l-none' : ''} ${geometry.clippedEnd ? 'rounded-r-none' : ''}`} style={{ left: geometry.left, width: geometry.width, height: TASK_BAR_HEIGHT }}><span className="mx-2 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/25 text-[8px]">{initials(task.assigneeName)}</span>{geometry.width >= 112 && <span className="min-w-0 flex-1 truncate pr-2 text-left text-[10px] font-bold">{task.title}</span>}{(task.dependencyIds?.length || 0) > 0 && geometry.width >= 62 && <Link2 className="mr-2 h-3 w-3 shrink-0" />}</button></>}</div></div>; })}
         </React.Fragment>; })}
       </div>
+    </div>
     </div>
   </div>;
 };

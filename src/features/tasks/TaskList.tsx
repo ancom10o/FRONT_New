@@ -16,10 +16,10 @@ import { TaskWorkflowPanel } from './TaskWorkflowPanel';
 export const TaskList: React.FC = () => {
   const detailScrollRef = useRef<HTMLDivElement>(null);
   const { filters } = useFilterStore();
-  const { currentUser } = useAuthStore();
+  const { currentUser, notificationTarget, setNotificationTarget } = useAuthStore();
   const isEmployee = currentUser.role === 'EMPLOYEE';
   const taskFilters = useMemo(() => filters, [filters]);
-  const { tasks, isLoading, refetch } = useGetTasks(taskFilters, isEmployee || currentUser.role === 'MANAGER');
+  const { tasks, isLoading, error, refetch } = useGetTasks(taskFilters, isEmployee || currentUser.role === 'MANAGER');
   const { createTask } = useCreateTask();
   const { updateTask } = useUpdateTask();
   const { deleteTask } = useDeleteTask();
@@ -35,6 +35,12 @@ export const TaskList: React.FC = () => {
   const [projectId, setProjectId] = useState('ALL');
   const [onlyOverdue, setOnlyOverdue] = useState(false);
   useEffect(() => { if (detailTask && detailScrollRef.current) detailScrollRef.current.scrollTop = 0; }, [detailTask]);
+  useEffect(() => {
+    if (!notificationTarget?.taskId || isLoading) return;
+    const task = tasks.find((item) => String(item.id) === notificationTarget.taskId);
+    if (task) setDetailTask(task);
+    setNotificationTarget(null);
+  }, [notificationTarget, tasks, isLoading, setNotificationTarget]);
   useEffect(() => {
     if (!detailTask) return;
     const previousOverflow = document.body.style.overflow;
@@ -92,11 +98,11 @@ export const TaskList: React.FC = () => {
     .filter((task) => !onlyOverdue || (task.overdueDays || 0) > 0);
 
   return (
-    <div className="bg-white/90 border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden rounded-3xl border border-slate-100 bg-white/90 p-5 shadow-sm">
+      <div className="flex shrink-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-sm font-bold text-slate-800">{isEmployee || currentUser.role === 'MANAGER' ? 'Công việc của tôi' : 'Bảng công việc'}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Trạng thái và tiến độ lấy từ checklist/review; mở chi tiết để thao tác đúng workflow.</p>
+          <p className="text-xs text-slate-400 mt-0.5">Trạng thái và tiến độ lấy từ checklist/review; mở chi tiết để thao tác đúng quy trình.</p>
         </div>
         <div className="flex items-center gap-2">
           {currentUser.role === 'ADMIN' && (
@@ -111,15 +117,15 @@ export const TaskList: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_repeat(4,auto)]">
+      <div className="grid shrink-0 gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_repeat(4,auto)]">
         <label className="relative"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm công việc, dự án, assignee..." className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400"/></label>
-        <select aria-label="Lọc trạng thái" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="ALL">Mọi trạng thái</option><option value="TODO">TODO</option><option value="IN_PROGRESS">Đang làm</option><option value="REVIEW">Chờ duyệt</option><option value="DONE">Hoàn thành</option></select>
+        <select aria-label="Lọc trạng thái" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="ALL">Mọi trạng thái</option><option value="TODO">Cần làm</option><option value="IN_PROGRESS">Đang làm</option><option value="REVIEW">Chờ duyệt</option><option value="DONE">Hoàn thành</option></select>
         <select aria-label="Lọc ưu tiên" value={priority} onChange={(e) => setPriority(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="ALL">Mọi ưu tiên</option><option value="URGENT">Khẩn cấp</option><option value="HIGH">Cao</option><option value="MEDIUM">Trung bình</option><option value="LOW">Thấp</option></select>
         <select aria-label="Lọc dự án" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="ALL">Mọi dự án</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={onlyOverdue} onChange={(e) => setOnlyOverdue(e.target.checked)}/><SlidersHorizontal className="h-3.5 w-3.5"/>Chỉ quá hạn</label>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid shrink-0 grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ['Đang hiển thị', visibleTasks.length, 'bg-slate-50 text-slate-800'],
           ['Đang thực hiện', visibleTasks.filter((task) => task.status === 'IN_PROGRESS').length, 'bg-blue-50 text-blue-600'],
@@ -133,7 +139,7 @@ export const TaskList: React.FC = () => {
         ))}
       </div>
 
-      <div className="flex items-center justify-between bg-slate-50/70 px-4 py-2 rounded-2xl border border-slate-100">
+      <div className="flex shrink-0 items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-2">
         <span className="text-xs font-semibold text-blue-600">
           {visibleTasks.length} việc
         </span>
@@ -144,21 +150,21 @@ export const TaskList: React.FC = () => {
 
       {isLoading ? (
         <SkeletonTable rows={5} cols={7} />
-      ) : visibleTasks.length === 0 ? (
+      ) : error ? <div role="alert" className="p-5 text-sm text-slate-700">{error} <button type="button" onClick={() => void refetch()} className="font-semibold text-blue-700">Thử lại</button></div> : visibleTasks.length === 0 ? (
         <EmptyState
-          title={isEmployee ? 'Bạn chưa được giao công việc nào' : 'Không tìm thấy công việc'}
-          description={isEmployee ? 'Các công việc được giao cho bạn sẽ xuất hiện tại đây.' : 'Vui lòng thử điều chỉnh lại bộ lọc.'}
+          title={tasks.length ? 'Không tìm thấy công việc phù hợp' : isEmployee ? 'Bạn chưa được giao công việc nào' : 'Không tìm thấy công việc'}
+          description={tasks.length ? 'Thử từ khóa khác hoặc bỏ bớt bộ lọc.' : isEmployee ? 'Các công việc được giao cho bạn sẽ xuất hiện tại đây.' : 'Vui lòng thử điều chỉnh lại bộ lọc.'}
           actionText={undefined}
           onAction={undefined}
         />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="bounded-list-region">
           <table className="w-full text-left text-xs">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-white">
               <tr className="border-b border-slate-100 text-slate-400 font-medium">
                 <th className="pb-3 font-semibold">Công việc</th>
                 <th className="pb-3 font-semibold">Dự án</th>
-                <th className="pb-3 font-semibold">Phụ trách (Assignee)</th>
+                <th className="pb-3 font-semibold">Người phụ trách</th>
                 <th className="pb-3 font-semibold">Phòng ban</th>
                 <th className="pb-3 font-semibold">Trạng thái</th>
                 <th className="pb-3 font-semibold min-w-32">Tiến độ</th>
@@ -181,7 +187,7 @@ export const TaskList: React.FC = () => {
                     <div className="flex flex-wrap gap-1"><StatusBadge status={t.status} />{(t.overdueDays || 0) > 0 && <span className="rounded-full bg-red-50 px-2 py-1 text-[10px] font-semibold text-red-600">Quá hạn</span>}</div>
                   </td>
                   <td className="py-3 pr-3">
-                    <button type="button" onClick={() => setDetailTask(t)} className="min-w-28 text-left group" aria-label={`Mở workflow ${t.title}`}><div className="mb-1 flex items-center justify-between text-[10px]"><span className="text-slate-400 group-hover:text-blue-600">Checklist</span><span className="font-bold text-slate-700">{getProgress(t)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style={{ width: `${getProgress(t)}%` }} /></div></button>
+                    <button type="button" onClick={() => setDetailTask(t)} className="min-w-28 text-left group" aria-label={`Mở workflow ${t.title}`}><div className="mb-1 flex items-center justify-between text-[10px]"><span className="text-slate-400 group-hover:text-blue-600">Việc cần kiểm tra</span><span className="font-bold text-slate-700">{getProgress(t)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style={{ width: `${getProgress(t)}%` }} /></div></button>
                   </td>
                   <td className="py-3 pr-3">
                     <PriorityBadge priority={t.priority} />
@@ -191,7 +197,7 @@ export const TaskList: React.FC = () => {
                   {hasAnyAction && (
                     <td className="py-3 text-center">
                       <div className="flex items-center justify-center gap-1 opacity-80 group-hover:opacity-100">
-                        <button type="button" onClick={() => setDetailTask(t)} title="Checklist, follower và review" className="p-1 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg"><Eye className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => setDetailTask(t)} title="Việc cần kiểm tra, follower và review" className="p-1 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg"><Eye className="w-3.5 h-3.5" /></button>
                         {isProjectOperator(t) && (currentUser.role === 'ADMIN' || (t.status !== 'DONE' && t.status !== 'REVIEW')) && (
                           <button
                             onClick={() => handleOpenEdit(t)}
@@ -243,7 +249,7 @@ export const TaskList: React.FC = () => {
         onReassignSuccess={handleReassign}
       />
 
-      {detailTask && <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-3 sm:p-6" onClick={() => setDetailTask(null)}><div ref={detailScrollRef} onClick={(event) => event.stopPropagation()} style={{ minHeight: 'calc(100vh - 1.5rem)' }} className="my-0 w-full max-w-5xl rounded-3xl bg-white p-6 shadow-2xl"><div className="mb-3 flex justify-end"><button onClick={() => setDetailTask(null)} className="text-xl text-slate-400" aria-label="Đóng">×</button></div><TaskWorkflowPanel taskId={detailTask.id} taskData={detailTask} onChanged={refetch} /></div></div>}
+      {detailTask && <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-slate-900/40 p-3 sm:p-6" onClick={() => setDetailTask(null)}><div onClick={(event) => event.stopPropagation()} className="popup-panel max-h-full w-full max-w-5xl rounded-3xl bg-white p-6 shadow-2xl"><div className="mb-3 flex justify-end"><button onClick={() => setDetailTask(null)} className="text-xl text-slate-400" aria-label="Đóng">×</button></div><div className="popup-body" ref={detailScrollRef}><TaskWorkflowPanel taskId={detailTask.id} taskData={detailTask} onChanged={refetch} /></div></div></div>}
     </div>
   );
 };

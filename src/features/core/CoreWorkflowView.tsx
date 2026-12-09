@@ -1,3 +1,4 @@
+import { displayLabel } from '../../components/common/displayLabel';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -85,7 +86,7 @@ export const CoreWorkflowView: React.FC = () => {
   const activity = useMemo(() => database.audit.slice(0, 12), [database.audit]);
 
   if (!USE_MOCK_API || !project || !task) {
-    return <div className="rounded-3xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Mock API chưa bật hoặc dữ liệu demo chưa sẵn sàng.</div>;
+    return <div className="rounded-3xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Chưa có dữ liệu.</div>;
   }
 
   return (
@@ -123,27 +124,27 @@ export const CoreWorkflowView: React.FC = () => {
               <div className="rounded-2xl bg-slate-50 p-3"><span className="text-slate-400">Yêu cầu hoàn thành</span><strong className="mt-1 block text-slate-700">{completionRequests[0]?.status || 'CHƯA CÓ'}</strong></div>
             </div>
             {isLeader && task.status === 'DONE' && project.status === 'ACTIVE' && !pendingCompletion && <button type="button" onClick={() => run('Đã gửi yêu cầu hoàn thành dự án.', () => mockCoreApi.requestProjectCompletion(project.id))} className="mt-4 flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700"><Send className="h-4 w-4" />Gửi yêu cầu hoàn thành dự án</button>}
-            {currentUser.role === 'ADMIN' && pendingCompletion && <div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" onClick={() => run('Đã phê duyệt hoàn thành dự án.', () => mockCoreApi.decideProjectCompletion(project.id, 'APPROVED', ''))} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsUp className="h-4 w-4" />ADMIN phê duyệt</button><button type="button" onClick={() => run('Đã từ chối yêu cầu hoàn thành.', () => mockCoreApi.decideProjectCompletion(project.id, 'REJECTED', reason))} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsDown className="h-4 w-4" />Từ chối</button></div>}
+            {currentUser.role === 'ADMIN' && pendingCompletion && <div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" onClick={() => run('Đã phê duyệt hoàn thành dự án.', () => mockCoreApi.decideProjectCompletion(project.id, 'APPROVED', ''))} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsUp className="h-4 w-4" />quản trị viên phê duyệt</button><button type="button" onClick={() => run('Đã từ chối yêu cầu hoàn thành.', () => mockCoreApi.decideProjectCompletion(project.id, 'REJECTED', reason))} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsDown className="h-4 w-4" />Từ chối</button></div>}
           </section>
 
           <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Task #{task.id} · {task.priority}</p><h2 className="mt-1 text-base font-bold text-slate-800">{task.title}</h2><p className="mt-1 text-xs text-slate-500">Assignee: {userName(task.assigneeId)} · Deadline: {task.deadline}</p></div>
-              <span className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${statusStyle[task.status]}`}>{task.status}</span>
+              <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Công việc #{task.id} · {task.priority}</p><h2 className="mt-1 text-base font-bold text-slate-800">{task.title}</h2><p className="mt-1 text-xs text-slate-500">người phụ trách: {userName(task.assigneeId)} · Hạn hoàn thành: {task.deadline}</p></div>
+              <span className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${statusStyle[task.status]}`}>{displayLabel(task.status)}</span>
             </div>
             <p className="mt-4 rounded-2xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">{task.description}</p>
 
             <div className="mt-4 flex flex-wrap gap-2">
               {isAssignee && task.status === 'TODO' && <button type="button" onClick={() => run('Task đã chuyển sang IN_PROGRESS.', () => mockCoreApi.startTask(task.id))} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white"><Play className="h-4 w-4" />Bắt đầu công việc</button>}
-              {isAssignee && task.status === 'IN_PROGRESS' && checklistPercent === 100 && <button type="button" onClick={() => run('Đã gửi Task sang REVIEW.', () => mockCoreApi.submitReview(task.id))} className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white"><FileCheck2 className="h-4 w-4" />Gửi REVIEW</button>}
-              {isOperator && currentUser.role !== 'ADMIN' && !isAssignee && task.status === 'REVIEW' && <><button type="button" onClick={() => run('Task đã được phê duyệt DONE.', () => mockCoreApi.decideReview(task.id, 'APPROVED', ''))} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsUp className="h-4 w-4" />Phê duyệt DONE</button><button type="button" onClick={() => run('Task đã bị từ chối và trở lại IN_PROGRESS.', () => mockCoreApi.decideReview(task.id, 'REJECTED', reason))} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsDown className="h-4 w-4" />Từ chối REVIEW</button></>}
+              {isAssignee && task.status === 'IN_PROGRESS' && checklistPercent === 100 && <button type="button" onClick={() => run('Đã gửi Task sang REVIEW.', () => mockCoreApi.submitReview(task.id))} className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white"><FileCheck2 className="h-4 w-4" />Gửi duyệt</button>}
+              {isOperator && currentUser.role !== 'ADMIN' && !isAssignee && task.status === 'REVIEW' && <><button type="button" onClick={() => run('Task đã được phê duyệt DONE.', () => mockCoreApi.decideReview(task.id, 'APPROVED', ''))} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsUp className="h-4 w-4" />Phê duyệt hoàn thành</button><button type="button" onClick={() => run('Task đã bị từ chối và trở lại IN_PROGRESS.', () => mockCoreApi.decideReview(task.id, 'REJECTED', reason))} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white"><ThumbsDown className="h-4 w-4" />Từ chối duyệt</button></>}
             </div>
 
             {(isOperator || currentUser.role === 'ADMIN') && <label className="mt-4 block text-[11px] font-semibold text-slate-500">Lý do từ chối<input value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-400" /></label>}
           </section>
 
           <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between"><div><h3 className="text-sm font-bold text-slate-800">Checklist</h3><p className="mt-1 text-[11px] text-slate-400">Follower chỉ cập nhật khi IN_PROGRESS.</p></div><strong className="text-lg text-blue-700">{checklistPercent}%</strong></div>
+            <div className="flex items-center justify-between"><div><h3 className="text-sm font-bold text-slate-800">Việc cần kiểm tra</h3><p className="mt-1 text-[11px] text-slate-400">Người theo dõi chỉ cập nhật khi đang thực hiện.</p></div><strong className="text-lg text-blue-700">{checklistPercent}%</strong></div>
             <div className="mt-3 space-y-2">
               {checklist.map((item) => <button key={item.id} type="button" disabled={!isFollower || task.status !== 'IN_PROGRESS'} onClick={() => run('Đã cập nhật checklist.', () => mockCoreApi.toggleChecklist(item.id))} className="flex w-full items-center gap-3 rounded-xl border border-slate-100 px-3 py-3 text-left text-xs disabled:cursor-not-allowed disabled:opacity-60">{item.completed ? <CheckCircle2 className="h-5 w-5 text-emerald-500" /> : <Circle className="h-5 w-5 text-slate-300" />}<span className={item.completed ? 'text-slate-500 line-through' : 'font-semibold text-slate-700'}>{item.title}</span><span className="ml-auto text-[10px] text-slate-400">{item.completed ? userName(item.completedBy) : ''}</span></button>)}
             </div>
@@ -152,7 +153,7 @@ export const CoreWorkflowView: React.FC = () => {
 
         <div className="space-y-4">
           <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2"><Users className="h-4 w-4 text-blue-600" /><h3 className="text-sm font-bold text-slate-800">Task participants</h3></div>
+            <div className="flex items-center gap-2"><Users className="h-4 w-4 text-blue-600" /><h3 className="text-sm font-bold text-slate-800">Người tham gia</h3></div>
             <div className="mt-3 flex flex-wrap gap-2">{database.followers.filter((item) => Number(item.taskId) === task.id && !item.leftAt).map((item) => <span key={item.id} className={`rounded-full px-3 py-1.5 text-[10px] font-semibold ${Number(item.userId) === task.assigneeId ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-200' : 'bg-slate-100 text-slate-600'}`}>{userName(item.userId)}{Number(item.userId) === task.assigneeId ? ' · Assignee' : ' · Follower'}</span>)}</div>
           </section>
 
@@ -170,7 +171,7 @@ export const CoreWorkflowView: React.FC = () => {
 
           <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2"><History className="h-4 w-4 text-blue-600" /><h3 className="text-sm font-bold text-slate-800">Review & Audit</h3></div>
-            <div className="mt-3 space-y-2">{reviews.map((item) => <div key={item.id} className="rounded-xl border border-slate-100 p-3 text-[11px]"><div className="flex justify-between"><strong className="text-slate-700">{item.id} · {item.decision}</strong><span className="text-slate-400">{formatTime(item.submittedAt)}</span></div><p className="mt-1 text-slate-500">Snapshot: {item.checklistSnapshot.length} checklist, {item.evidenceSnapshot.length} minh chứng, deadline {item.deadlineSnapshot}</p>{item.reason && <p className="mt-1 text-rose-600">Lý do: {item.reason}</p>}</div>)}</div>
+            <div className="mt-3 space-y-2">{reviews.map((item) => <div key={item.id} className="rounded-xl border border-slate-100 p-3 text-[11px]"><div className="flex justify-between"><strong className="text-slate-700">{item.id} · {item.decision}</strong><span className="text-slate-400">{formatTime(item.submittedAt)}</span></div><p className="mt-1 text-slate-500">Snapshot: {item.checklistSnapshot.length} checklist, {item.evidenceSnapshot.length} minh chứng, hạn hoàn thành {item.deadlineSnapshot}</p>{item.reason && <p className="mt-1 text-rose-600">Lý do: {item.reason}</p>}</div>)}</div>
             <div className="mt-3 max-h-52 space-y-2 overflow-y-auto border-t border-slate-100 pt-3">{activity.map((item) => <div key={item.id} className="text-[10px] leading-4 text-slate-500"><strong>{item.action}</strong> · {userName(item.actorId)} · {item.detail}<span className="block text-slate-300">{formatTime(item.createdAt)}</span></div>)}</div>
           </section>
         </div>

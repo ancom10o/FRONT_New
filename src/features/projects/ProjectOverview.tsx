@@ -1,7 +1,8 @@
+import { formatDate as dateVi } from '../../components/common/displayLabel';
 import React, { useMemo, useState } from 'react';
 import {
-  Activity, AlertTriangle, ArrowRight, CalendarDays,
-  Clock3, Edit2, Send, Sparkles, UserRound,
+  Activity, AlertTriangle, ArrowRight, Archive, CalendarDays,
+  CheckCircle2, Clock3, Edit2, Sparkles, UserRound,
   UsersRound,
 } from 'lucide-react';
 import { Project, Task, TaskStatus } from '../../types';
@@ -17,12 +18,13 @@ interface Props {
   error: string;
   canOperate: boolean;
   canEdit: boolean;
-  isLeader: boolean;
   allTasksDone: boolean;
   hasPendingCompletion: boolean;
   pendingCompletionStatus?: Project['completionStatus'];
   completionBusy: boolean;
   canApproveCompletion: boolean;
+  canComplete: boolean;
+  canArchive: boolean;
   rejectionReason: string;
   onRejectionReasonChange: (value: string) => void;
   onEdit: () => void;
@@ -32,7 +34,8 @@ interface Props {
   onManageMembers: () => void;
   onPauseProject?: (reason: string) => void;
   onResumeProject?: () => void;
-  onRequestCompletion: () => void;
+  onCompleteProject: () => void;
+  onArchiveProject: () => void;
   onApproveCompletion: () => void;
   onRejectCompletion: () => void;
 }
@@ -52,7 +55,8 @@ const actionLabels: Record<string, string> = {
   PROJECT_PAUSED: 'tạm dừng dự án',
   PROJECT_RESUMED: 'tiếp tục dự án',
   PROJECT_UPDATED: 'cập nhật thông tin dự án', PROJECT_COMPLETION_REQUESTED: 'gửi yêu cầu hoàn thành dự án',
-  PROJECT_COMPLETED: 'phê duyệt hoàn thành dự án', PROJECT_COMPLETION_REJECTED: 'từ chối yêu cầu hoàn thành',
+  PROJECT_COMPLETED: 'chuyển dự án sang Hoàn thành', PROJECT_ARCHIVED: 'lưu trữ dự án',
+  PROJECT_COMPLETION_REJECTED: 'từ chối yêu cầu hoàn thành',
   PROJECT_ROLE_UPDATED: 'thay đổi vai trò thành viên', TASK_STARTED: 'bắt đầu công việc', TASK_UPDATED: 'cập nhật công việc',
   TASK_ASSIGNED: 'phân công công việc', TASK_DELETED: 'xóa công việc', REVIEW_SUBMITTED: 'gửi công việc duyệt',
   REVIEW_APPROVED: 'phê duyệt công việc', REVIEW_REJECTED: 'yêu cầu làm lại công việc',
@@ -60,8 +64,7 @@ const actionLabels: Record<string, string> = {
   TASK_FOLLOWER_ADDED: 'thêm người theo dõi', TASK_FOLLOWER_REMOVED: 'gỡ người theo dõi', EVIDENCE_UPLOADED: 'tải lên minh chứng',
 };
 
-const dateVi = (value?: string) => value ? new Intl.DateTimeFormat('vi-VN').format(new Date(`${value.slice(0, 10)}T00:00:00`)) : '—';
-const dateTimeVi = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+const dateTimeVi = (value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN') : 'Chưa có ngày';
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map((part) => part[0]).join('').toUpperCase();
 
 const TaskRow: React.FC<{ task: Task; tone: string; onOpen: () => void }> = ({ task, tone, onOpen }) => (
@@ -136,10 +139,10 @@ export const ProjectOverview: React.FC<Props> = (props) => {
 
     <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between"><div><h2 className="text-sm font-bold text-slate-800">Tiến độ tổng thể</h2><p className="mt-1 text-[10px] text-slate-400">Tính theo số Task đã chuyển sang DONE</p></div><button onClick={() => props.onNavigate('kanban')} className="text-[10px] font-bold text-blue-600 hover:text-blue-700">Mở Kanban →</button></div>
+        <div className="flex items-center justify-between"><div><h2 className="text-sm font-bold text-slate-800">Tiến độ tổng thể</h2><p className="mt-1 text-[10px] text-slate-400">Tính theo số Công việc đã chuyển sang hoàn thành</p></div><button onClick={() => props.onNavigate('kanban')} className="text-[10px] font-bold text-blue-600 hover:text-blue-700">Mở Kanban →</button></div>
         <div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-center">
           <div className="relative grid h-28 w-28 shrink-0 place-items-center rounded-full" style={{ background: gradient }}><div className="grid h-20 w-20 place-items-center rounded-full bg-white"><div className="text-center"><b className="block text-2xl text-slate-800">{progress}%</b><span className="text-[9px] text-slate-400">hoàn thành</span></div></div></div>
-          <div className="min-w-0 flex-1"><div className="flex items-end justify-between"><span className="text-xs text-slate-500">{counts.DONE} / {tasks.length} Task hoàn thành</span><span className={`text-[10px] font-bold ${overdue.length ? 'text-red-600' : 'text-emerald-600'}`}>{overdue.length ? `${overdue.length} quá hạn` : 'Đúng tiến độ'}</span></div><div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${progress}%` }}/></div><div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{(['TODO','IN_PROGRESS','REVIEW','DONE'] as TaskStatus[]).map((taskStatus) => <div key={taskStatus} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"><span className="flex items-center gap-1.5 text-[9px] font-semibold text-slate-500"><span className="h-1.5 w-1.5 rounded-full" style={{ background: taskColors[taskStatus] }}/>{taskLabels[taskStatus]}</span><b className="mt-1 block text-lg text-slate-800">{counts[taskStatus]}</b></div>)}</div></div>
+          <div className="min-w-0 flex-1"><div className="flex items-end justify-between"><span className="text-xs text-slate-500">{counts.DONE} / {tasks.length} Công việc hoàn thành</span><span className={`text-[10px] font-bold ${overdue.length ? 'text-red-600' : 'text-emerald-600'}`}>{overdue.length ? `${overdue.length} quá hạn` : 'Đúng tiến độ'}</span></div><div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${progress}%` }}/></div><div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{(['TODO','IN_PROGRESS','REVIEW','DONE'] as TaskStatus[]).map((taskStatus) => <div key={taskStatus} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"><span className="flex items-center gap-1.5 text-[9px] font-semibold text-slate-500"><span className="h-1.5 w-1.5 rounded-full" style={{ background: taskColors[taskStatus] }}/>{taskLabels[taskStatus]}</span><b className="mt-1 block text-lg text-slate-800">{counts[taskStatus]}</b></div>)}</div></div>
         </div>
       </section>
 
@@ -153,11 +156,14 @@ export const ProjectOverview: React.FC<Props> = (props) => {
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><h2 className="text-sm font-bold text-slate-800">Hoạt động gần đây</h2></div><Activity className="h-4 w-4 text-slate-400"/></div><div className="mt-4 space-y-1">{activity.map((event) => { return <div key={event.id} className="flex gap-3 rounded-xl px-2 py-2.5 hover:bg-slate-50"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-500 ring-4 ring-blue-50"/><div className="min-w-0 flex-1"><p className="text-[11px] leading-4 text-slate-600"><b className="text-slate-800">{event.performedByName || 'Người dùng'}</b> {actionLabels[event.action] || event.newValue || event.action}</p><span className="mt-0.5 block text-[9px] text-slate-400">{event.createdAt ? dateTimeVi(event.createdAt) : '—'}</span></div></div>; })}{!activity.length && <div className="py-10 text-center"><Activity className="mx-auto h-7 w-7 text-slate-200"/><p className="mt-2 text-[10px] text-slate-400">Chưa có hoạt động được ghi nhận.</p></div>}</div></section>
     </div>
 
-    {((props.isLeader && props.allTasksDone && project.status === 'ACTIVE' && !props.hasPendingCompletion) || props.pendingCompletionStatus) &&
+    {(props.canComplete || props.canArchive || props.pendingCompletionStatus) &&
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-semibold text-slate-700">Hoàn thành dự án</span>
-          {props.isLeader && props.allTasksDone && project.status === 'ACTIVE' && !props.hasPendingCompletion && <button disabled={props.completionBusy} onClick={props.onRequestCompletion} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"><Send className="h-3.5 w-3.5"/>Gửi yêu cầu hoàn thành</button>}
+          <div className="flex flex-wrap gap-2">
+            {props.canComplete && <button disabled={props.completionBusy} onClick={props.onCompleteProject} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5"/>Xác nhận hoàn thành</button>}
+            {props.canArchive && <button disabled={props.completionBusy} onClick={props.onArchiveProject} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Archive className="h-3.5 w-3.5"/>Lưu trữ dự án</button>}
+          </div>
         </div>
         {props.pendingCompletionStatus && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3"><span className="mr-auto text-xs text-slate-600">Yêu cầu gần nhất: <b>{{ PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Đã từ chối' }[props.pendingCompletionStatus]}</b>{project.completionReason && <span className="block break-words">{project.completionReason}</span>}</span>{props.canApproveCompletion && props.hasPendingCompletion && <><input value={props.rejectionReason} onChange={(event) => props.onRejectionReasonChange(event.target.value)} aria-label="Lý do từ chối hoàn thành dự án" className="min-w-56 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"/><button disabled={props.completionBusy} onClick={props.onApproveCompletion} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">Phê duyệt</button><button disabled={props.completionBusy || !props.rejectionReason.trim()} onClick={props.onRejectCompletion} className="rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Từ chối</button></>}</div>}
       </section>}
