@@ -1,7 +1,10 @@
+import { UserAvatar } from '../../components/common/UserAvatar';
+import { confirmAction } from '../../components/common/ConfirmDialog';
+import { displayLabel } from '../../components/common/displayLabel';
 import { useDialog } from '../../hooks/useDialog';
 import { canManageProject } from './projectPermissions';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Trash2, Users, X } from 'lucide-react';
+import { Search, Trash2, X } from 'lucide-react';
 import { Project, User } from '../../types';
 import { userApi } from '../../services/api/user.api';
 import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
@@ -121,7 +124,10 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
   };
 
   const removeMember = async (member: ProjectMember) => {
-    if (!project || memberBusy || adding || !window.confirm(`Xóa ${member.fullName} khỏi dự án?`)) return;
+    if (!project || memberBusy || adding || !await confirmAction({
+      title: 'Xóa thành viên khỏi dự án?', subject: member.fullName + ' · ' + project.name,
+      action: 'Xóa thành viên', tone: 'red',
+    })) return;
     setMemberBusy(true);
     try {
       await projectMemberApi.removeMember(project.id, member.userId);
@@ -132,6 +138,11 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
 
   const updateRole = async (member: ProjectMember, nextRole: string) => {
     if (!project || memberBusy || adding) return;
+    if (member.projectRole === nextRole || !await confirmAction({
+      title: 'Đổi vai trò trong dự án?', subject: member.fullName + ' · ' + project.name,
+      changes: [['Vai trò', displayLabel(member.projectRole), displayLabel(nextRole)]],
+      action: 'Đổi vai trò', tone: 'amber',
+    })) return;
     setMemberBusy(true);
     setError('');
     try {
@@ -169,7 +180,7 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
         <div className="popup-body mt-3 divide-y divide-slate-100">
           {members.map((member) => (
             <div key={member.userId} className="py-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center"><Users className="w-4 h-4" /></div>
+              <UserAvatar id={member.userId} name={member.fullName} className="h-9 w-9 bg-blue-50 text-xs text-blue-600"/>
               <div className="flex-1 min-w-0"><div className="text-xs font-bold text-slate-800 truncate">{member.fullName}</div><div className="text-[11px] text-slate-400 truncate">{member.email}</div></div>
               {canManage && String(member.userId) !== String((project.leader_id ?? project.pmId)) ? <select disabled={adding || memberBusy} aria-label={`Vai trò của ${member.fullName}`} value={member.projectRole} onChange={(event) => void updateRole(member, event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-600"><option value="MEMBER">Thành viên</option>{users.find((user) => String(user.id) === String(member.userId))?.role === 'MANAGER' && <option value="PROJECT_MANAGER">Quản lý dự án</option>}</select> : <span className="px-2 py-1 rounded-lg bg-slate-100 text-[10px] text-slate-600">{String(member.userId) === String((project.leader_id ?? project.pmId)) ? 'Chủ trì dự án' : (member.projectRole === 'PROJECT_MANAGER' ? 'Quản lý dự án' : 'Thành viên')}</span>}
               {canManage && String(member.userId) !== String((project.leader_id ?? project.pmId)) && <button disabled={adding || memberBusy} aria-label={`Gỡ ${member.fullName} khỏi dự án`} onClick={() => removeMember(member)} className="p-2 rounded-lg hover:bg-red-50 text-red-500"><Trash2 className="w-4 h-4" /></button>}

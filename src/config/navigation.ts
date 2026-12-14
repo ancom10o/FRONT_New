@@ -20,12 +20,14 @@ export const adminPeopleNavigation: NavItem[] = [
   { id: 'permissions', label: 'Quản lý tài khoản', description: 'Tài khoản và vai trò hệ thống', icon: ShieldCheck },
 ];
 export const hrNavigation: NavItem[] = [
+  { id: 'people-overview', label: 'Tổng quan', description: 'Cơ cấu nhân sự', icon: LayoutDashboard },
   { id: 'members', label: 'Nhân sự', description: 'Hồ sơ, tài khoản và phê duyệt', icon: Users },
   { id: 'departments', label: 'Phòng ban', description: 'Cơ cấu và quản lý bộ phận', icon: Building2 },
   { id: 'permissions', label: 'Phân quyền', description: 'Tài khoản và vai trò nhân sự', icon: ShieldCheck },
   { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare },
 ];
 export const managerNavigation: NavItem[] = [
+  { id: 'employee-overview', label: 'Tổng quan', description: 'Công việc được giao', icon: LayoutDashboard },
   { id: 'projects', label: 'Dự án', description: 'Dự án trong phạm vi của bạn', icon: FolderKanban },
   { id: 'tasks', label: 'Công việc', description: 'Phân công, tiến độ và phê duyệt', icon: ListChecks },
   { id: 'manager-team', label: 'Nhân sự', description: 'Nhân sự thuộc phòng ban phụ trách', icon: Users },
@@ -34,6 +36,7 @@ export const managerNavigation: NavItem[] = [
   { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare },
 ];
 export const employeeNavigation: NavItem[] = [
+  { id: 'employee-overview', label: 'Tổng quan', description: 'Công việc được giao', icon: LayoutDashboard },
   { id: 'employee-projects', label: 'Dự án của tôi', description: 'Các dự án đang tham gia', icon: FolderKanban },
   { id: 'tasks', label: 'Công việc', description: 'Công việc được giao cho bạn', icon: ListChecks },
   { id: 'calendar', label: 'Lịch', description: 'Lịch công việc cá nhân', icon: CalendarDays },

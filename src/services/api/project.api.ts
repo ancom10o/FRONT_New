@@ -1,5 +1,5 @@
 import { finiteNumber } from '../../components/common/displayLabel';
-import { apiClient, ApiResponse, unwrapResponse } from './client';
+import { getAllPages, apiClient, ApiResponse, unwrapResponse } from './client';
 import { Project, GlobalFilterParams, ProjectStatus } from '../../types';
 import { ProjectFormData } from '../../schema/project.schema';
 
@@ -61,11 +61,7 @@ const toBackendProject = (data: Partial<ProjectFormData>) => ({
 
 export const projectApi = {
   getProjects: async (params?: Partial<GlobalFilterParams>): Promise<Project[]> => {
-    const response = await apiClient.get<ApiResponse<{ content?: BackendProject[] } | BackendProject[]>>('/projects', {
-      params: { page: 0, size: 1000, sort: 'id,desc' },
-    });
-    const data = unwrapResponse(response.data);
-    const projects = Array.isArray(data) ? data : data.content || [];
+    const projects = await getAllPages<BackendProject>('/projects');
     const term = params?.searchTerm?.toLowerCase();
     const start = params?.fromDate;
     const end = params?.toDate;

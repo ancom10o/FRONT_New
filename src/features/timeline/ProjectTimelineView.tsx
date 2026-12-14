@@ -1,3 +1,4 @@
+import { confirmDeleteTask } from '../../components/common/ConfirmDialog';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Project, Task } from '../../types';
 import { projectApi } from '../../services/api/project.api';
@@ -50,7 +51,7 @@ export const ProjectTimelineView: React.FC<{ managerId?: string }> = () => {
     {loading && !projects.length ? <div className="min-h-0 flex-1 animate-pulse rounded-2xl bg-slate-100" /> :
       activeProjects.length ? <TimelineChart projects={activeProjects} tasks={activeTasks} onOpenProject={setSelectedProject} onOpenTask={setDetailTask} onChanged={load} />
         : <div className="grid min-h-0 flex-1 place-items-center rounded-2xl border border-slate-200 bg-white px-4 text-center text-sm text-slate-500">Chưa có dự án đang thực hiện để hiển thị trên Gantt.</div>}
-    <TaskDetailDrawer task={detailTask} canEdit={detailTask ? canReschedule(detailTask) : false} canOverrideLock={currentUser.role === 'ADMIN'} onClose={() => setDetailTask(null)} onChanged={load} onEdit={(task) => { setDetailTask(null); setScheduleTask(task); }} onDelete={async (task) => { if (!window.confirm(`Xóa công việc "${task.title}"?`)) return; await taskApi.deleteTask(task.id); setDetailTask(null); await load(); }} />
+    <TaskDetailDrawer task={detailTask} canEdit={detailTask ? canReschedule(detailTask) : false} canOverrideLock={currentUser.role === 'ADMIN'} onClose={() => setDetailTask(null)} onChanged={load} onEdit={(task) => { setDetailTask(null); setScheduleTask(task); }} onDelete={async (task) => { if (!await confirmDeleteTask(task.title)) return; await taskApi.deleteTask(task.id); setDetailTask(null); await load(); }} />
     <RescheduleTaskModal task={scheduleTask} onClose={() => setScheduleTask(null)} onSave={async (task, startDate, deadline, reason) => { await taskApi.rescheduleTask(task, startDate, deadline, reason); await load(); }} />
   </div>;
 };

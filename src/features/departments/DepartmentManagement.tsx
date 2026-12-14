@@ -1,7 +1,9 @@
+import { UserAvatar } from '../../components/common/UserAvatar';
+import { StaffProfileDialog } from '../members/StaffProfileDialog';
 import { useDialog } from '../../hooks/useDialog';
 import { displayLabel } from '../../components/common/displayLabel';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Building2, Edit2, Mail, Plus, Search, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Building2, Edit2, Mail, Plus, Search, X } from 'lucide-react';
 import { departmentApi } from '../../services/api/department.api';
 import { userApi } from '../../services/api/user.api';
 import { Department, User } from '../../types';
@@ -22,6 +24,7 @@ export const DepartmentManagement: React.FC = () => {
   const [form, setForm] = useState<DepartmentForm>(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
 
   const dialogRef = useDialog<HTMLFormElement>(isFormOpen && !selectedDepartment, () => { if (!isSaving) closeForm(); });
@@ -89,16 +92,6 @@ export const DepartmentManagement: React.FC = () => {
     }
   };
 
-  const deleteDepartment = async (department: Department) => {
-    if (!window.confirm(`Xóa phòng ban "${department.name}"?`)) return;
-    try {
-      await departmentApi.deleteDepartment(department.id);
-      await loadData();
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Không thể xóa phòng ban');
-    }
-  };
-
   const openDepartment = (department: Department) => {
     setSelectedDepartment(department);
     setError('');
@@ -161,19 +154,32 @@ export const DepartmentManagement: React.FC = () => {
           <div className="border-b border-slate-100 px-5 py-4"><h3 className="text-sm font-bold text-slate-800">Nhân sự thuộc phòng ban ({selectedUsers.length})</h3></div>
           <div className="bounded-list-region divide-y divide-slate-100">
             {selectedUsers.map((user) => (
-              <div key={user.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700"><UserRound className="h-5 w-5" /></div>
+              <div key={user.id} className="relative grid hover:bg-blue-50/50 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-3 px-5 py-4 md:grid-cols-[2.5rem_minmax(0,1fr)_40%]">
+                <UserAvatar id={user.id} name={user.full_name || user.name} className="h-10 w-10 bg-blue-100 text-sm text-blue-700"/>
                 <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold text-slate-800">{user.full_name || user.name}</div><div className="mt-1 flex items-center gap-1 truncate text-[11px] text-slate-400"><Mail className="h-3 w-3" />{user.email}</div></div>
-                <div className="grid gap-2 text-right sm:grid-cols-3 sm:gap-6">
-
-                  <div><div className="text-[10px] text-slate-400">Chuyên môn (CV)</div><div className="mt-1 text-xs font-medium text-slate-700">{user.specialization || '—'}</div></div>
-                  <div><div className="text-[10px] text-slate-400">Vai trò</div><div className="mt-1 text-xs font-medium text-slate-700">{displayLabel(user.system_role || user.role)} · Tài khoản hoạt động</div></div>
-                </div>
+                <dl className="col-span-2 grid grid-cols-2 items-start gap-3 md:col-span-1">
+                  <div>
+                    <dt className="text-[11px] text-slate-500">Vai trò</dt>
+                    <dd className="mt-1 text-xs font-medium leading-5 text-slate-700">{displayLabel(user.system_role || user.role)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-slate-500">Trạng thái tài khoản</dt>
+                    <dd className="mt-1 w-fit rounded-full bg-emerald-50 px-2 text-[11px] font-medium leading-5 text-emerald-700">{displayLabel(user.status)}</dd>
+                  </div>
+                </dl>
+                <button
+                  type="button"
+                  aria-label={`Xem hồ sơ ${user.full_name || user.name} (${user.email})`}
+                  aria-haspopup="dialog"
+                  onClick={() => setSelectedUser(user)}
+                  className="absolute inset-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500"
+                />
               </div>
             ))}
             {!selectedUsers.length && <div className="py-14 text-center text-xs text-slate-400">Phòng ban chưa có nhân sự đang hoạt động.</div>}
           </div>
         </section>
+        {selectedUser && <StaffProfileDialog selectedUser={selectedUser} departments={departments} onClose={() => setSelectedUser(null)} />}
       </div>
     );
   }
@@ -220,7 +226,6 @@ export const DepartmentManagement: React.FC = () => {
                         <td className="px-5 py-3.5" onClick={(event) => event.stopPropagation()}>
                           <div className="flex justify-end gap-1">
                             <button title="Sửa phòng ban" onClick={() => openEdit(department)} className="rounded-lg p-1.5 hover:bg-blue-50"><Edit2 className="h-3.5 w-3.5 text-blue-600" /></button>
-                            <button title="Xóa phòng ban" onClick={() => deleteDepartment(department)} className="rounded-lg p-1.5 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5 text-red-500" /></button>
                           </div>
                         </td>
                       )}

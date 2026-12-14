@@ -1,3 +1,4 @@
+import { confirmDeleteTask } from '../../components/common/ConfirmDialog';
 import { useDialog } from '../../hooks/useDialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFilterStore } from '../../store/filter.store';
@@ -10,6 +11,7 @@ import { SkeletonTable } from '../../components/common/SkeletonTable';
 import { Eye, Plus, UserCheck, Edit2, Trash2, Search, SlidersHorizontal } from 'lucide-react';
 import { Task } from '../../types';
 import { TaskFormModal } from './TaskFormModal';
+import { isFinishedProject } from './projectStatus';
 import { ReassignTaskModal } from './ReassignTaskModal';
 import { TaskFormData } from '../../schema/task.schema';
 import { TaskWorkflowPanel } from './TaskWorkflowPanel';
@@ -19,11 +21,14 @@ export const TaskList: React.FC = () => {
   const { filters } = useFilterStore();
   const { currentUser, notificationTarget, setNotificationTarget } = useAuthStore();
   const isEmployee = currentUser.role === 'EMPLOYEE';
-  const taskFilters = useMemo(() => filters, [filters]);
-  const { tasks, isLoading, error, refetch } = useGetTasks(taskFilters, isEmployee || currentUser.role === 'MANAGER');
+  const [taskFilters] = useState(() => ({ ...filters, status: 'ALL', onlyOverdue: false }));
+  const { tasks: allTasks, isLoading, error, refetch } = useGetTasks(taskFilters, isEmployee || currentUser.role === 'MANAGER');
+  const tasks = useMemo(() => currentUser.role === 'ADMIN'
+    ? allTasks.filter((task) => !isFinishedProject(task.projectStatus))
+    : allTasks, [allTasks, currentUser.role]);
   const { createTask } = useCreateTask();
   const { updateTask } = useUpdateTask();
-  const { deleteTask } = useDeleteTask();
+  const { deleteTask, isDeleting } = useDeleteTask();
   const { reassignTask } = useReassignTask();
 
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
@@ -32,10 +37,16 @@ export const TaskList: React.FC = () => {
   const [detailTask, setDetailTask] = useState<Task | null>(null);
   const dialogRef = useDialog(!!detailTask, () => setDetailTask(null));
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('ALL');
+  const [status, setStatus] = useState(currentUser.role === 'ADMIN' ? filters.status || 'ALL' : 'ALL');
   const [priority, setPriority] = useState('ALL');
   const [projectId, setProjectId] = useState('ALL');
-  const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const [onlyOverdue, setOnlyOverdue] = useState(currentUser.role === 'ADMIN' && !!filters.onlyOverdue);
+  useEffect(() => {
+    // The dashboard passes an initial selection. Subsequent changes belong to this list.
+    if (filters.onlyOverdue || filters.status !== 'ALL') {
+      useFilterStore.getState().setFilters({ onlyOverdue: false, status: 'ALL' });
+    }
+  }, [filters.onlyOverdue, filters.status]);
   useEffect(() => { if (detailTask && detailScrollRef.current) detailScrollRef.current.scrollTop = 0; }, [detailTask]);
   useEffect(() => {
     if (!notificationTarget?.taskId || isLoading) return;
@@ -69,9 +80,9 @@ export const TaskList: React.FC = () => {
     await refetch();
   };
 
-  const handleDeleteTask = async (taskId: number | string) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa công việc này không?')) {
-      await deleteTask(taskId);
+  const handleDeleteTask = async (task: Task) => {
+    if (await confirmDeleteTask(task.title)) {
+      await deleteTask(task.id);
       refetch();
     }
   };
@@ -220,7 +231,8 @@ export const TaskList: React.FC = () => {
                         )}
                         {isProjectOperator(t) && (currentUser.role === 'ADMIN' || t.status !== 'DONE') && (
                           <button
-                            onClick={() => handleDeleteTask(t.id)}
+                            disabled={isDeleting}
+                            onClick={() => handleDeleteTask(t)}
                             title="Xóa công việc (Admin/Manager)"
                             className="p-1 hover:bg-red-50 text-slate-400 hover:text-red-600 rounded-lg transition"
                           >

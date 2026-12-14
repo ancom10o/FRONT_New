@@ -5,7 +5,13 @@ import { departmentApi } from './department.api';
 import { userApi } from './user.api';
 
 export interface DashboardOverview {
-  [key: string]: unknown;
+  totalTasks: number;
+  completedTasks: number;
+  cancelledTasks: number;
+  overdueTasks: number;
+  reviewTasks: number;
+  projectCounts: Record<string, { overdue: number; review: number }>;
+  upcoming: Array<{ id: number; title: string; priority: string; projectName: string; assigneeName?: string; deadline: string }>;
 }
 
 interface HrDashboardUser {

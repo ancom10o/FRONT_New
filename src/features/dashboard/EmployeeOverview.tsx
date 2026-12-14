@@ -13,6 +13,7 @@ import { PriorityBadge } from '../../components/common/PriorityBadge';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { taskApi } from '../../services/api/task.api';
 import { useAuthStore } from '../../store/auth.store';
+import { dayDifference, isOpenTask } from './metrics';
 import { Task } from '../../types';
 
 const getDeadlineTime = (task: Task) => {
@@ -39,11 +40,10 @@ export const EmployeeOverview: React.FC = () => {
   useEffect(() => {
     let active = true;
     setIsLoading(true);
-    taskApi.getTasks()
+    taskApi.getMyTasks()
       .then((data) => {
         if (!active) return;
-        setTasks(data.filter((task) => String(task.assigneeId ?? task.assignee_id) === String(currentUser.id)
-          || (task.followerIds ?? task.follower_ids ?? []).map(String).includes(String(currentUser.id))));
+        setTasks(data);
         setError('');
       })
       .catch((err: unknown) => {
@@ -56,22 +56,19 @@ export const EmployeeOverview: React.FC = () => {
   }, [currentUser.id]);
 
   const stats = useMemo(() => {
-    const activeTasks = tasks.filter((task) => task.status !== 'DONE');
-    const completed = tasks.filter((task) => task.status === 'DONE').length;
-    const overdue = activeTasks.filter((task) => {
-      const deadline = getDeadlineTime(task);
-      return task.status !== 'DONE' && Number.isFinite(deadline) && deadline < Date.now();
-    }).length;
-    const dueSoon = activeTasks.filter((task) => {
-      const daysLeft = (getDeadlineTime(task) - Date.now()) / 86400000;
-      return daysLeft >= 0 && daysLeft <= 3;
+    const activeTasks = tasks.filter(isOpenTask);
+    const completed = tasks.filter(task => task.status === 'DONE').length;
+    const overdue = activeTasks.filter(task => dayDifference(task.deadline || task.dueDate) < 0).length;
+    const dueSoon = activeTasks.filter(task => {
+      const days = dayDifference(task.deadline || task.dueDate);
+      return days >= 0 && days <= 3;
     }).length;
     return { total: tasks.length, active: activeTasks.length, completed, overdue, dueSoon };
   }, [tasks]);
 
   const upcomingTasks = useMemo(
     () => tasks
-      .filter((task) => task.status !== 'DONE')
+      .filter(isOpenTask)
       .sort((a, b) => getDeadlineTime(a) - getDeadlineTime(b))
       .slice(0, 5),
     [tasks],
@@ -103,7 +100,7 @@ export const EmployeeOverview: React.FC = () => {
 
       <section aria-label="Thống kê công việc" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          { label: 'Tổng công việc', value: stats.total, detail: 'Được giao cho bạn', icon: ListTodo, valueClass: 'text-blue-600', iconClass: 'bg-blue-50 text-blue-600' },
+          { label: 'Tổng công việc', value: stats.total, detail: tasks.some(task => task.status === 'CANCELLED') ? tasks.filter(task => task.status === 'CANCELLED').length + ' đã hủy' : 'Được giao cho bạn', icon: ListTodo, valueClass: 'text-blue-600', iconClass: 'bg-blue-50 text-blue-600' },
           { label: 'Chưa hoàn thành', value: stats.active, detail: `${stats.dueSoon} việc sắp đến hạn`, icon: Clock3, valueClass: 'text-amber-600', iconClass: 'bg-amber-50 text-amber-600' },
           { label: 'Đã hoàn thành', value: stats.completed, detail: 'Hoàn tất công việc', icon: CheckCircle2, valueClass: 'text-emerald-600', iconClass: 'bg-emerald-50 text-emerald-600' },
           { label: 'Quá hạn', value: stats.overdue, detail: 'Cần ưu tiên xử lý', icon: Target, valueClass: 'text-rose-600', iconClass: 'bg-rose-50 text-rose-600' },
@@ -143,7 +140,7 @@ export const EmployeeOverview: React.FC = () => {
         ) : upcomingTasks.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" aria-hidden="true" />
-            <p className="mt-3 text-sm font-semibold text-slate-700">Bạn đã hoàn thành mọi việc!</p>
+            <p className="mt-3 text-sm font-semibold text-slate-700">Không có việc cần xử lý.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">

@@ -1,3 +1,5 @@
+import { profileChanges } from './profileChanges';
+import { confirmAction } from '../../components/common/ConfirmDialog';
 import { useDialog } from '../../hooks/useDialog';
 import { fieldLabel, renderValue } from '../../components/common/profileFields';
 import { formatDateTime } from '../../components/common/displayLabel';
@@ -66,17 +68,23 @@ export const ProfileApprovalBoard: React.FC<{ targetRequestId?: string }> = ({ t
   }), [requests]);
 
   const review = async (approved: boolean) => {
-    if (!selected || (!approved && !note.trim())) {
-      if (!approved) setError('Vui lòng nhập lý do từ chối.');
-      return;
-    }
+    if (!selected || saving) return;
     try {
       const editedData = approved && editMode
         ? Object.fromEntries(Object.entries(proposedValues).map(([key, value]) => [key, typeof value === 'string' && !value.trim() ? null : value]))
         : undefined;
+      const decision = await confirmAction({
+        title: approved ? 'Phê duyệt thay đổi hồ sơ?' : 'Từ chối thay đổi hồ sơ?',
+        subject: selected.requesterName, tone: approved ? 'green' : 'red',
+        changes: approved ? profileChanges(selected.currentData, editedData ?? selected.requestedData ?? {}) : undefined,
+        reasonLabel: approved ? undefined : 'Lý do từ chối',
+        initialReason: note, onDraft: setNote,
+        action: approved ? 'Phê duyệt' : 'Từ chối',
+      });
+      if (!decision) return;
       setSaving(true);
       setError('');
-      await profileChangeRequestApi.review(selected.id, approved, note.trim(), editedData);
+      await profileChangeRequestApi.review(selected.id, approved, approved ? '' : decision, editedData);
       setSelected(null);
       setNote('');
       setEditMode(false);
@@ -221,9 +229,6 @@ export const ProfileApprovalBoard: React.FC<{ targetRequestId?: string }> = ({ t
                   <div className="text-[11px] text-slate-500">{editMode ? 'Bạn có thể chỉnh nội dung đề nghị trước khi đồng ý.' : 'HR có thể chỉnh nội dung đề nghị trước khi phê duyệt.'}</div>
                   <button type="button" onClick={() => { setEditMode((value) => !value);  }} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Pencil className="h-3 w-3" />{editMode ? 'Xong chỉnh sửa' : 'Chỉnh nội dung'}</button>
                 </div>
-                <label className="text-xs font-semibold text-slate-700">Ghi chú khi từ chối <span className="font-normal text-slate-400">(bắt buộc nếu từ chối)</span>
-                  <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} placeholder="Nhập lý do để gửi lại cho người yêu cầu..." className="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-400" />
-                </label>
                 </div>
               )}
             </div>

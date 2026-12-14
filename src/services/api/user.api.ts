@@ -2,6 +2,7 @@ import { apiClient, ApiResponse, unwrapResponse } from './client';
 import { User, Role } from '../../types';
 
 interface BackendUser {
+  capacityUnits?: number;
   id: number;
   fullName: string;
   email: string;
@@ -25,6 +26,7 @@ const mapUser = (user: BackendUser): User => {
   const role = (user.systemRole || 'EMPLOYEE') as Role;
   return {
     id: user.id,
+    capacityUnits: user.capacityUnits,
     full_name: user.fullName,
     name: user.fullName,
     email: user.email,
@@ -60,7 +62,7 @@ export const userApi = {
     const response = await apiClient.post<ApiResponse<BackendUser>>('/users', payload);
     return mapUser(unwrapResponse(response.data));
   },
-  updateUser: async (id: number | string, payload: Partial<{ fullName: string; email: string; departmentId: number; systemRole: string; status: string }>): Promise<User> => {
+  updateUser: async (id: number | string, payload: Partial<{ capacityUnits: number; fullName: string; email: string; departmentId: number; systemRole: string; status: string }>): Promise<User> => {
     const current = await userApi.getUsers();
     const user = current.find((item) => String(item.id) === String(id));
     if (!user) throw new Error('Không tìm thấy nhân sự để cập nhật phân quyền.');
@@ -68,6 +70,7 @@ export const userApi = {
       fullName: payload.fullName ?? user.full_name ?? user.name,
       email: payload.email ?? user.email,
       departmentId: payload.departmentId ?? (Number(user.departmentId || user.department_id) || undefined),
+      capacityUnits: payload.capacityUnits,
       systemRole: payload.systemRole,
       status: payload.status ?? user.status,
     });

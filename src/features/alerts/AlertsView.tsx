@@ -8,23 +8,30 @@ import { TaskFormModal } from '../tasks/TaskFormModal';
 import { TaskFormData } from '../../schema/task.schema';
 import { useAuthStore } from '../../store/auth.store';
 
-const dayDifference = (deadline: string) => {
-  const due = new Date(`${deadline.slice(0, 10)}T23:59:59`);
-  return Math.ceil((due.getTime() - new Date().getTime()) / 86400000);
-};
+import { dayDifference, isOpenTask } from '../dashboard/metrics';
+import { isFinishedProject } from '../tasks/projectStatus';
+
 export const AlertsView: React.FC = () => {
   const { canEditTask } = useAuthStore();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [filter, setFilter] = useState<'all' | 'overdue' | 'today' | 'soon'>('all');
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
-  const loadTasks = () => taskApi.getTasks().then(setTasks).catch(() => setTasks([]));
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const loadTasks = async () => {
+    setLoadState('loading');
+    try {
+      const data = await taskApi.getTasks();
+      setTasks(data.filter(task => isOpenTask(task) && !isFinishedProject(task.projectStatus)));
+      setLoadState('ready');
+    } catch { setLoadState('error'); }
+  };
   useEffect(() => { loadTasks(); }, []);
-  const overdue = tasks.filter((task) => dayDifference(task.deadline) < 0 && task.status !== 'DONE');
-  const today = tasks.filter((task) => dayDifference(task.deadline) === 0 && task.status !== 'DONE');
+  const overdue = tasks.filter((task) => dayDifference(task.deadline) < 0);
+  const today = tasks.filter((task) => dayDifference(task.deadline) === 0);
   const soon = tasks.filter((task) => {
     const days = dayDifference(task.deadline);
-    return days > 0 && days <= 7 && task.status !== 'DONE';
+    return days > 0 && days <= 7;
   });
 
   const visibleTasks = useMemo(() => {
@@ -46,6 +53,8 @@ export const AlertsView: React.FC = () => {
     return 'border-blue-200 bg-blue-50/60';
   };
 
+  if (loadState === 'loading') return <p role="status">Đang tải cảnh báo…</p>;
+  if (loadState === 'error') return <p role="alert">Không tải được cảnh báo. <button className="text-blue-600" onClick={() => void loadTasks()}>Thử lại</button></p>;
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
       <div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-3">

@@ -1,5 +1,5 @@
 import { finiteNumber } from '../../components/common/displayLabel';
-import { apiClient, ApiResponse, unwrapResponse } from './client';
+import { getAllPages, apiClient, ApiResponse, unwrapResponse } from './client';
 import { Task, TaskStatus, GlobalFilterParams } from '../../types';
 import { TaskFormData } from '../../schema/task.schema';
 import { ReassignFormData } from '../../schema/reassign.schema';
@@ -35,14 +35,7 @@ interface BackendTask {
   progress_percent?: number;
 }
 
-const overdueDaysFromDeadline = (deadline: string | undefined, status: TaskStatus): number => {
-  if (!deadline || status === 'DONE' || status === 'CANCELLED') return 0;
-  const dateOnly = deadline.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOnly)) return 0;
-  const dueAt = new Date(`${dateOnly}T23:59:59`).getTime();
-  const difference = Date.now() - dueAt;
-  return difference > 0 ? Math.max(1, Math.ceil(difference / 86_400_000)) : 0;
-};
+import { dayDifference, isOpenTask } from '../../features/dashboard/metrics';
 
 const mapTask = (task: BackendTask): Task => {
   const priority = (task.priority || 'MEDIUM') as Task['priority'];
@@ -52,8 +45,8 @@ const mapTask = (task: BackendTask): Task => {
     rawTaskType && ['PLANNING', 'DEVELOPMENT', 'DESIGN', 'MARKETING', 'TESTING', 'OTHER'].includes(rawTaskType)
       ? rawTaskType as Task['taskType']
       : 'OTHER';
-  const calculatedOverdueDays = overdueDaysFromDeadline(task.deadline, status);
-  const overdueDays = Math.max(finiteNumber(task.overdueDays, task.overdue ? 1 : 0), calculatedOverdueDays);
+  const days = dayDifference(task.deadline);
+  const overdueDays = isOpenTask({status}) && days < 0 ? -days : 0;
   return {
     id: task.id,
     project_id: task.projectId ?? task.project_id,
@@ -125,12 +118,7 @@ export const taskApi = {
     const response = await apiClient.get<ApiResponse<BackendTask[]>>('/tasks/department');
     return unwrapResponse(response.data).map(mapTask);
   },
-  getMyTasks: async (): Promise<Task[]> => {
-    const response = await apiClient.get<ApiResponse<{ content?: BackendTask[] }>>('/tasks/my-tasks', {
-      params: { page: 0, size: 1000, sort: 'id,desc' },
-    });
-    return (unwrapResponse(response.data).content || []).map(mapTask);
-  },
+  getMyTasks: async (): Promise<Task[]> => (await getAllPages<BackendTask>('/tasks/my-tasks')).map(mapTask),
 
   checkAssigneeCapacity: async (assigneeId: number, workload: NonNullable<TaskFormData['workload']>, excludeTaskId?: number | string): Promise<{ exceedsCapacity: boolean; message: string }> => {
     const response = await apiClient.get<ApiResponse<{ exceedsCapacity: boolean; message: string }>>('/tasks/capacity-check', {

@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { GlobalFilterParams } from '../types';
 
 interface FilterState {
+  pendingProjects: boolean;
+  setPendingProjects: (value: boolean) => void;
   filters: GlobalFilterParams;
   setFilter: <K extends keyof GlobalFilterParams>(key: K, value: GlobalFilterParams[K]) => void;
   setFilters: (filters: Partial<GlobalFilterParams>) => void;
@@ -22,6 +24,8 @@ const initialFilters: GlobalFilterParams = {
 };
 
 export const useFilterStore = create<FilterState>((set) => ({
+  pendingProjects: false,
+  setPendingProjects: pendingProjects => set({ pendingProjects }),
   filters: initialFilters,
 
   setFilter: (key, value) =>

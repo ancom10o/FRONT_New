@@ -70,3 +70,18 @@ export const unwrapResponse = <T>(response: ApiResponse<T>): T => {
   }
   return response.data;
 };
+
+export async function getAllPages<T extends { id: number }>(url: string): Promise<T[]> {
+  const items = new Map<number,T>();
+  for (let page = 0; ; page++) {
+    const response = await apiClient.get<ApiResponse<T[] | { content: T[]; totalPages: number }>>(url, {
+      params: { page, size: 1000, sort: 'id,desc' },
+    });
+    const data = unwrapResponse(response.data);
+    if (Array.isArray(data)) return data;
+    const before = items.size;
+    data.content.forEach(row => items.set(row.id, row));
+    if (page + 1 >= data.totalPages || !data.totalPages) return [...items.values()];
+    if (items.size === before) throw new Error('Dữ liệu phân trang bị lặp. Vui lòng tải lại.');
+  }
+}

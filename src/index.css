@@ -127,6 +127,18 @@
   overscroll-behavior: contain;
 }
 
+/* Leave room for focus rings and shadows without shifting the form fields. */
+div.popup-body {
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+
+/* Controls at the edge of a nested scroll area need an internal focus ring. */
+:is(.popup-body, [role="dialog"] .overflow-y-auto) :is(button, input, select, textarea, a, [tabindex]):focus-visible {
+  @apply ring-inset ring-offset-0;
+  outline-offset: -2px;
+}
+
 :where(button, a, input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;

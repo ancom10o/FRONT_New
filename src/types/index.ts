@@ -5,6 +5,7 @@ export type ProjectRole = 'MEMBER' | 'PROJECT_MANAGER';
 // 1. USERS TABLE (Khớp USERS trong DB)
 // ==========================================
 export interface User {
+  capacityUnits?: number;
   id: number | string;
   full_name: string;
   name: string; // Alias tương thích frontend

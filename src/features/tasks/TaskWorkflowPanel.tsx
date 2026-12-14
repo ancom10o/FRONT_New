@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/common/ConfirmDialog';
 import { formatDateTime } from '../../components/common/displayLabel';
 import React, { useEffect, useState } from 'react';
 import { FileCheck2, MessageSquare, Play, ThumbsDown, ThumbsUp, Users } from 'lucide-react';
@@ -54,7 +55,7 @@ export const TaskWorkflowPanel: React.FC<Props> = ({ taskId, taskData, onChanged
       }
     } catch (exception) { if (request === latestLoad.current) setError(exception instanceof Error ? exception.message : 'Không tải được dữ liệu công việc.'); }
   };
-  useEffect(() => { void load(); return () => { latestLoad.current++; }; }, [taskId]);
+  useEffect(() => { setRejectionNote(''); void load(); return () => { latestLoad.current++; }; }, [taskId]);
   useEffect(() => { if (taskData) setTask(taskData); }, [taskData]);
   const projectId = task?.projectId ?? task?.project_id;
   useEffect(() => {
@@ -96,8 +97,28 @@ export const TaskWorkflowPanel: React.FC<Props> = ({ taskId, taskData, onChanged
       setBusy(false);
     }
   };
-  const changeStatus = (status: 'IN_PROGRESS' | 'REVIEW' | 'DONE') => run('Đã cập nhật trạng thái công việc.', async () => { setTask(await taskApi.updateTaskStatus(task.id, status)); });
-  const rejectTask = () => run('Đã từ chối công việc và lưu lý do.', async () => { if (!rejectionNote.trim()) throw new Error('Vui lòng nhập lý do từ chối.'); setTask(await taskApi.updateTaskStatus(task.id, 'IN_PROGRESS', rejectionNote)); setRejectionNote(''); });
+  const changeStatus = async (status: 'IN_PROGRESS' | 'REVIEW' | 'DONE') => {
+    if (status === 'REVIEW' && !await confirmAction({
+      title: 'Gửi công việc để duyệt?', subject: task.title, action: 'Gửi duyệt',
+      message: 'Công việc sẽ chuyển sang trạng thái chờ duyệt.',
+    })) return;
+    if (status === 'DONE' && !await confirmAction({
+      title: 'Phê duyệt công việc?', subject: task.title, action: 'Phê duyệt', tone: 'green',
+      message: 'Công việc sẽ được đánh dấu hoàn thành.',
+    })) return;
+    await run('Đã cập nhật trạng thái công việc.', async () => { setTask(await taskApi.updateTaskStatus(task.id, status)); });
+  };
+  const rejectTask = async () => {
+    const reason = await confirmAction({
+      title: 'Yêu cầu làm lại công việc?', subject: task.title, action: 'Xác nhận từ chối', tone: 'red',
+      reasonLabel: 'Lý do từ chối', initialReason: rejectionNote, onDraft: setRejectionNote,
+    });
+    if (!reason) return;
+    await run('Đã từ chối công việc và lưu lý do.', async () => {
+      setTask(await taskApi.updateTaskStatus(task.id, 'IN_PROGRESS', reason));
+      setRejectionNote('');
+    });
+  };
   const addFollower = () => followerUserId && run('Đã thêm người theo dõi.', async () => { if (!followerUserId) return; setTask(await taskApi.addFollower(task.id, followerUserId)); setFollowerUserId(''); });
   const removeFollower = (userId: number) => run('Đã bỏ người theo dõi.', async () => { setTask(await taskApi.removeFollower(task.id, userId)); });
   const addComment = () => comment.trim() && run('Đã gửi bình luận.', async () => { if (!comment.trim()) return; const added = await taskCommentApi.addComment(task.id, comment.trim()); setComments((items) => [...items, added]); setComment(''); });
@@ -111,8 +132,8 @@ export const TaskWorkflowPanel: React.FC<Props> = ({ taskId, taskData, onChanged
       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (exception) { setError(exception instanceof Error ? exception.message : 'Không thể mở tệp.'); }
   };
-  const deleteAttachment = (attachment: TaskAttachment) => {
-    if (!window.confirm(`Xóa tệp "${attachment.fileName}"?`)) return;
+  const deleteAttachment = async (attachment: TaskAttachment) => {
+    if (!await confirmAction({ title: 'Xóa tệp đính kèm?', subject: attachment.fileName, message: task.title, action: 'Xóa tệp', tone: 'red' })) return;
     return run('Đã xóa tệp đính kèm.', async () => {
       await attachmentApi.delete(attachment.id);
       setAttachments(items => items.filter(item => item.id !== attachment.id));
@@ -149,8 +170,7 @@ export const TaskWorkflowPanel: React.FC<Props> = ({ taskId, taskData, onChanged
     <div className="rounded-xl bg-slate-50 p-3"><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Kết quả đầu ra</p><p className="text-xs leading-5 text-slate-600">{task.description || 'Chưa có kết quả đầu ra.'}</p></div>
     <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-xl border border-slate-100 p-3 text-xs"><span className="block text-[10px] text-slate-400">Ngày bắt đầu</span><b>{task.startDate || task.start_date ? String(task.startDate || task.start_date).slice(0, 10) : 'Chưa cập nhật'}</b></div><div className="rounded-xl border border-slate-100 p-3 text-xs"><span className="block text-[10px] text-slate-400">Hạn chót</span><b>{task.deadline || task.dueDate ? String(task.deadline || task.dueDate).slice(0, 10) : 'Chưa cập nhật'}</b></div><div className="rounded-xl border border-slate-100 p-3 text-xs"><span className="block text-[10px] text-slate-400">Người tạo</span><b>{task.createdByName || 'Chưa cập nhật'}</b></div><div className="rounded-xl border border-slate-100 p-3 text-xs"><span className="block text-[10px] text-slate-400">Công việc phụ thuộc</span><b>{task.dependencyTitles?.length ? task.dependencyTitles.join(', ') : 'Không có'}</b></div></div>
     {projectPaused && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Dự án đang tạm dừng. Công việc có thể cập nhật khi dự án được tiếp tục.</p>}
-    <div className="flex flex-wrap gap-2">{canAct && task.status === 'TODO' && <button onClick={() => void changeStatus('IN_PROGRESS')} className="flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white"><Play className="h-4 w-4" />Bắt đầu</button>}{canAct && task.status === 'IN_PROGRESS' && <button onClick={() => void changeStatus('REVIEW')} className="flex items-center gap-2 rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white"><FileCheck2 className="h-4 w-4" />Gửi duyệt</button>}{canManage && task.status === 'REVIEW' && <><button onClick={() => void changeStatus('DONE')} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><ThumbsUp className="h-4 w-4" />Duyệt hoàn thành</button><button onClick={() => setRejectionNote((value) => value || ' ')} className="flex items-center gap-2 rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white"><ThumbsDown className="h-4 w-4" />Từ chối</button></>}</div>
-    {canManage && task.status === 'REVIEW' && rejectionNote !== '' && <div className="rounded-xl border border-red-100 bg-red-50 p-3"><label className="mb-1 block text-[11px] font-semibold text-red-800">Lý do từ chối <span className="text-red-500">*</span></label><textarea autoFocus value={rejectionNote.trim() === '' ? '' : rejectionNote} onChange={(event) => setRejectionNote(event.target.value)} rows={3} placeholder="Nhập nội dung cần bổ sung hoặc lý do từ chối..." className="w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-xs"/><button disabled={!rejectionNote.trim()} onClick={() => void rejectTask()} className="mt-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Xác nhận từ chối</button></div>}
+    <div className="flex flex-wrap gap-2">{canAct && task.status === 'TODO' && <button onClick={() => void changeStatus('IN_PROGRESS')} className="flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white"><Play className="h-4 w-4" />Bắt đầu</button>}{canAct && task.status === 'IN_PROGRESS' && <button onClick={() => void changeStatus('REVIEW')} className="flex items-center gap-2 rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white"><FileCheck2 className="h-4 w-4" />Gửi duyệt</button>}{canManage && task.status === 'REVIEW' && <><button onClick={() => void changeStatus('DONE')} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><ThumbsUp className="h-4 w-4" />Duyệt hoàn thành</button><button onClick={() => void rejectTask()} className="flex items-center gap-2 rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white"><ThumbsDown className="h-4 w-4" />Từ chối</button></>}</div>
     {task.statusNote && <div className="rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs text-amber-800"><b>Ghi chú trạng thái:</b> {task.statusNote}</div>}
     <section className="rounded-2xl border border-slate-100 p-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-blue-600" /><h4 className="text-xs font-bold">Người theo dõi</h4></div>{canManage && <div className="mt-2 flex gap-2"><select value={followerUserId} onChange={(event) => setFollowerUserId(event.target.value)} className="min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-xs"><option value="">Chọn thành viên</option>{members.filter((member) => !followerIds.includes(Number(member.userId))).map((member) => <option key={member.userId} value={member.userId}>{member.fullName}</option>)}</select><button disabled={!followerUserId} onClick={() => void addFollower()} className="rounded-lg bg-blue-600 px-2 text-xs font-bold text-white disabled:opacity-40">Thêm</button></div>}<div className="mt-2 flex flex-wrap gap-1.5">{followerIds.map((id) => <span key={id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-1 text-[10px] text-blue-700">{userName(id)}{canManage && <button onClick={() => void removeFollower(id)} className="text-red-500">×</button>}</span>)}{!followerIds.length && <span className="text-[10px] text-slate-400">Chưa có người theo dõi.</span>}</div></section>
     <section className="rounded-2xl border border-slate-100 p-4"><div className="flex items-center gap-2"><MessageSquare className="h-4 w-4 text-blue-600" /><h4 className="text-xs font-bold">Bình luận</h4></div>{canContribute && <div className="mt-2 flex gap-2"><input value={comment} onChange={(event) => setComment(event.target.value)} className="min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-xs" placeholder="Nội dung bình luận" /><button disabled={!comment.trim()} onClick={() => void addComment()} className="rounded-lg bg-slate-800 px-3 text-xs font-bold text-white disabled:opacity-40">Gửi</button></div>}{isEmployeeReadOnly && <p className="mt-2 text-[10px] text-slate-400">Bạn chỉ có quyền xem công việc này.</p>}<div className="mt-2 max-h-36 space-y-1 overflow-y-auto">{comments.map((item) => <div key={item.id} className="rounded-lg bg-slate-50 p-2 text-[10px]"><div className="flex items-center justify-between gap-2"><b>{item.userName || 'Thành viên dự án'}</b>{item.createdAt && <time className="text-[9px] font-normal text-slate-400">{formatDateTime(item.createdAt)}</time>}</div><p className="mt-1 text-slate-600">{item.content}</p></div>)}{!comments.length && <p className="text-[10px] text-slate-400">Chưa có bình luận.</p>}</div></section>

@@ -26,6 +26,8 @@ const projectStatusStyles: Record<ProjectStatus, string> = {
   ARCHIVED: 'bg-slate-100 text-slate-500',
 };
 
+const summaryFilters = ['ALL', 'PLANNING', 'ACTIVE', 'COMPLETED', 'FROZEN', 'ARCHIVED'] as const;
+
 export const ProjectList: React.FC = () => {
   const { currentUser, canCreateProject, notificationTarget, setNotificationTarget } = useAuthStore();
   const { filters } = useFilterStore();
@@ -44,14 +46,24 @@ export const ProjectList: React.FC = () => {
   const [managerStatus, setManagerStatus] = useState<'ALL' | ProjectStatus>('ALL');
   const [sortBy, setSortBy] = useState<'NEWEST' | 'NAME' | 'DEADLINE' | 'PROGRESS'>('NEWEST');
   const isManager = currentUser.role === 'MANAGER';
-  const managedProjects = projects;
+  const [pendingOnly, setPendingOnly] = useState(() => useFilterStore.getState().pendingProjects);
+  useEffect(() => { useFilterStore.getState().setPendingProjects(false); }, []);
+  const managedProjects = pendingOnly ? projects.filter(project => project.completionStatus === 'PENDING') : projects;
   const displayedProjects = managedProjects.filter((project) =>
       `${project.name} ${project.description || ''}`.toLowerCase().includes(managerSearch.toLowerCase())
       && (managerStatus === 'ALL' || project.status === managerStatus))
-    .slice().sort((a, b) => sortBy === 'NAME' ? a.name.localeCompare(b.name, 'vi')
-      : sortBy === 'DEADLINE' ? String(a.endDate).localeCompare(String(b.endDate))
-        : sortBy === 'PROGRESS' ? Number(b.progressPercent || 0) - Number(a.progressPercent || 0)
-          : Number(b.id) - Number(a.id));
+    .sort((a, b) => {
+      if (managerStatus === 'ALL') {
+        const priority = Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE');
+        if (priority) return priority;
+      }
+      if (sortBy === 'NAME') return a.name.localeCompare(b.name, 'vi');
+      if (sortBy === 'DEADLINE') return String(a.endDate).localeCompare(String(b.endDate));
+      if (sortBy === 'PROGRESS') return Number(b.progressPercent || 0) - Number(a.progressPercent || 0);
+      const startA = a.startDate || a.start_date || '';
+      const startB = b.startDate || b.start_date || '';
+      return startB.localeCompare(startA) || Number(b.id) - Number(a.id);
+    });
 
   if (selectedProject) {
     return (
@@ -124,15 +136,25 @@ export const ProjectList: React.FC = () => {
           <div><h2 className="text-sm font-bold text-slate-800">{isManager ? 'Dự án của tôi' : 'Danh sách dự án'}</h2></div>
           {canCreateProject() && <button type="button" onClick={handleOpenCreate} className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"><Plus className="h-4 w-4" />Tạo dự án</button>}
         </div>
+        {pendingOnly && <button className="mt-3 rounded-lg bg-indigo-50 p-2 text-xs text-indigo-700" onClick={() => setPendingOnly(false)}>Chờ duyệt hoàn thành · Bỏ lọc ×</button>}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          {[
-            ['Tổng số dự án', managedProjects.length, 'bg-slate-50 text-slate-700'],
-            ['Đang lên kế hoạch', managedProjects.filter((project) => project.status === 'PLANNING').length, 'bg-slate-50 text-slate-700'],
-            ['Đang thực hiện', managedProjects.filter((project) => project.status === 'ACTIVE').length, 'bg-blue-50 text-blue-700'],
-            ['Hoàn thành', managedProjects.filter((project) => project.status === 'COMPLETED').length, 'bg-emerald-50 text-emerald-700'],
-            ['Tạm dừng', managedProjects.filter((project) => project.status === 'FROZEN').length, 'bg-amber-50 text-amber-700'],
-            ['Lưu trữ', managedProjects.filter((project) => project.status === 'ARCHIVED').length, 'bg-slate-100 text-slate-600'],
-          ].map(([label, value, style]) => <div key={String(label)} className={`rounded-2xl p-3 ${style}`}><div className="text-xl font-bold">{value as number}</div><div className="mt-1 text-[10px] opacity-75">{String(label)}</div></div>)}
+          {summaryFilters.map(status => {
+            const selected = managerStatus === status;
+            const total = status === 'ALL';
+            const count = total ? managedProjects.length : managedProjects.filter(project => project.status === status).length;
+            return (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setManagerStatus(status)}
+                className={`rounded-2xl p-3 text-left transition hover:shadow-md focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${total ? 'bg-slate-50 text-slate-700' : projectStatusStyles[status]} ${selected ? 'ring-2 ring-blue-600 shadow-sm' : 'hover:ring-1 hover:ring-blue-300'}`}
+              >
+                <span className="block text-xl font-bold">{count}</span>
+                <span className="mt-1 block text-[11px] font-medium">{total ? 'Tổng số dự án' : projectStatusLabels[status]}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -145,11 +167,15 @@ export const ProjectList: React.FC = () => {
               <option value="ALL">Tất cả trạng thái</option>
               {Object.entries(projectStatusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
             </select>
-            <label className="relative"><ArrowUpDown className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"/><select aria-label="Sắp xếp dự án" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-600"><option value="NEWEST">Mới nhất</option><option value="NAME">Tên A–Z</option><option value="DEADLINE">Hạn hoàn thành gần nhất</option><option value="PROGRESS">Tiến độ cao nhất</option></select></label>
+            <label className="relative"><ArrowUpDown className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"/><select aria-label="Sắp xếp dự án" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-600"><option value="NEWEST">Ngày bắt đầu mới nhất</option><option value="NAME">Tên A–Z</option><option value="DEADLINE">Hạn hoàn thành gần nhất</option><option value="PROGRESS">Tiến độ cao nhất</option></select></label>
           </div>
         </div>
         {isLoading ? <SkeletonTable rows={4} cols={6} /> : error ? <div role="alert" className="p-5 text-sm text-slate-700">{error} <button type="button" onClick={() => void refetch()} className="font-semibold text-blue-700">Thử lại</button></div> : displayedProjects.length === 0 ? (
-          <EmptyState title={isManager ? (managedProjects.length ? 'Không tìm thấy dự án phù hợp' : 'Bạn chưa có dự án') : 'Chưa có dự án'} description={isManager ? (managedProjects.length ? 'Thử từ khóa hoặc trạng thái khác.' : 'Dự án bạn chủ trì hoặc tham gia sẽ xuất hiện tại đây.') : 'Tạo dự án mới để bắt đầu theo dõi tiến độ.'} actionText={canCreateProject() ? 'Tạo dự án' : undefined} onAction={canCreateProject() ? handleOpenCreate : undefined} />
+          managedProjects.length ? (
+            <EmptyState title="Không tìm thấy dự án phù hợp" description="Thử từ khóa khác hoặc chọn Tổng số dự án để bỏ lọc trạng thái." />
+          ) : (
+            <EmptyState title={isManager ? 'Bạn chưa có dự án' : 'Chưa có dự án'} description={isManager ? 'Dự án bạn chủ trì hoặc tham gia sẽ xuất hiện tại đây.' : 'Tạo dự án mới để bắt đầu theo dõi tiến độ.'} actionText={canCreateProject() ? 'Tạo dự án' : undefined} onAction={canCreateProject() ? handleOpenCreate : undefined} />
+          )
         ) : (
           <div className="bounded-list-region">
             <table className="w-full min-w-[850px] text-left text-xs">

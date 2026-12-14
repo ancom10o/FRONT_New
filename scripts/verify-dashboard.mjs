@@ -1,0 +1,67 @@
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const bundle = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export * from './src/features/dashboard/metrics';
+      export { apiClient } from './src/services/api/client';
+      export { dashboardApi } from './src/services/api/dashboard.api';
+      export { projectApi } from './src/services/api/project.api';
+      export { taskApi } from './src/services/api/task.api';
+    `,
+  },
+  write: false, bundle: true, platform: 'browser', format: 'esm',
+  define: { 'import.meta.env.VITE_API_BASE_URL': '"/api"' },
+});
+globalThis.localStorage = { getItem: () => null };
+const { apiClient, dashboardApi, projectApi, taskApi, dayDifference, dateKey, completionPercent, workloadUnits, isOpenTask } =
+  await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+
+test('Ngày Việt Nam, cuối năm và mốc cảnh báo 7 ngày', () => {
+  assert.equal(dateKey(new Date('2026-12-13T17:01:00Z')), '2026-12-14');
+  for (const day of [12,13,14,15,21,22]) {
+    assert.equal(dayDifference('2026-12-'+day+'T23:59:59', '2026-12-14'), day-14);
+  }
+  assert.equal(dayDifference('2027-01-01', '2026-12-31'), 1);
+  assert.ok(Number.isNaN(dayDifference('')));
+});
+
+test('Tiến độ khi hủy, không có việc và làm tròn', () => {
+  assert.equal(completionPercent(8,10,2),100);
+  assert.equal(completionPercent(0,2,2),0);
+  assert.equal(completionPercent(0,0,0),0);
+  assert.equal(completionPercent(1,3,0),33);
+});
+
+test('Tải thiếu mặc định 1, bỏ việc đã hủy và hoàn thành', () => {
+  const tasks = ['HIGH','MEDIUM','LOW',null].map(workload => ({status:'TODO',workload}));
+  tasks.push({status:'CANCELLED',workload:'HIGH'}, {status:'DONE',workload:'MEDIUM'});
+  assert.equal(workloadUnits(tasks),8);
+  assert.equal(tasks.filter(isOpenTask).length,4);
+});
+
+test('Adapter API phân trang và trạng thái thật của công việc', async () => {
+  apiClient.defaults.adapter = async config => {
+    assert.ok(['/projects','/tasks/my-tasks'].includes(config.url));
+    const page = config.params.page;
+    const row = {id: page+1, projectId: 5, title: 'A', deadline:'2020-01-10', overdueDays:100,
+      status: page ? 'CANCELLED' : 'COMPLETED'};
+    return {config, status:200, data:{success:true,data:{totalPages:2,content:[row]}}};
+  };
+  assert.deepEqual((await projectApi.getProjects()).map(p=>p.id), [1,2]);
+  assert.deepEqual((await taskApi.getMyTasks()).map(t=>[t.status,t.overdueDays]), [['DONE',0],['CANCELLED',0]]);
+});
+
+test('Đường dẫn API tổng hợp và ánh xạ trưởng phòng', async () => {
+  const urls = [];
+  apiClient.defaults.adapter = async config => {
+    urls.push(config.url);
+    return {config, status:200, data:{success:true,data:{totalTasks:10,users:[],departments:[{id:1,managerId:8}]}}};
+  };
+  assert.equal((await dashboardApi.getOverview()).totalTasks,10);
+  assert.equal((await dashboardApi.getHrOverview()).departments[0].manager_id,8);
+  assert.deepEqual(urls,['/dashboard/overview','/dashboard/hr-overview']);
+});

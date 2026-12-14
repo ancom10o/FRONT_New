@@ -1,3 +1,4 @@
+import { confirmAction, confirmDeleteTask } from '../../components/common/ConfirmDialog';
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, GanttChart, LayoutDashboard, Columns3 } from 'lucide-react';
 import { Project, Task } from '../../types';
@@ -43,7 +44,8 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
   const [activityRevision, setActivityRevision] = useState(0);
   const [workflowNotice, setWorkflowNotice] = useState('');
   const [workflowError, setWorkflowError] = useState('');
-  const [completionReason, setCompletionReason] = useState('Chưa đáp ứng điều kiện nghiệm thu dự án.');
+  const [completionReason, setCompletionReason] = useState('');
+  const [pauseDraft, setPauseDraft] = useState('');
   const [membersModalOpen, setMembersModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [completionBusy, setCompletionBusy] = useState(false);
@@ -88,6 +90,8 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
   };
 
   useEffect(() => {
+    setPauseDraft('');
+    setCompletionReason('');
     void loadTasks().catch(() => undefined);
     void loadMembers();
   }, [project.id]);
@@ -110,7 +114,7 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
   };
 
   const deleteTask = async (task: Task) => {
-    if (!window.confirm(`Xóa công việc "${task.title}"?`)) return;
+    if (!await confirmDeleteTask(task.title)) return;
     try {
       await taskApi.deleteTask(task.id);
       setDetailTask(null);
@@ -134,6 +138,8 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
     try {
       const result = await action();
       setUpdatedProject(result);
+      setPauseDraft('');
+      setCompletionReason('');
       setTasks((items) => items.map((task) => ({ ...task, projectStatus: result.status })));
       setDetailTask((task) => task ? { ...task, projectStatus: result.status } : task);
       setActivityRevision((value) => value + 1);
@@ -190,28 +196,44 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ project: ini
           pendingCompletionStatus={project.completionStatus} completionBusy={completionBusy} canApproveCompletion={currentUser.role === 'ADMIN' && !projectPaused}
           canComplete={isProjectOperator && allTasksDone && project.status === 'ACTIVE' && !pendingCompletion}
           canArchive={isProjectOperator && project.status === 'COMPLETED'}
-          rejectionReason={completionReason} onRejectionReasonChange={setCompletionReason}
           onEdit={() => setProjectModalOpen(true)} onCreateTask={() => { setEditingTask(null); setTaskModalOpen(true); }}
           onOpenTask={setDetailTask} onNavigate={(tab) => tab === 'history' ? setMembersModalOpen(true) : setActiveTab(tab)}
           onManageMembers={() => setMembersModalOpen(true)}
-          onPauseProject={isProjectOperator
-            ? (reason) => void runProjectWorkflow('Đã tạm dừng dự án.', () => projectApi.pauseProject(project.id, reason))
-            : undefined}
-          onResumeProject={isProjectOperator
-            ? () => void runProjectWorkflow('Đã tiếp tục dự án.', () => projectApi.resumeProject(project.id))
-            : undefined}
-          onCompleteProject={() => {
-            if (window.confirm('Xác nhận hoàn thành dự án? Chỉ thực hiện khi toàn bộ công việc đã hoàn tất.')) {
-              void runProjectWorkflow('Dự án đã được chuyển sang Hoàn thành.', () => projectApi.completeProject(project.id));
+          onPauseProject={isProjectOperator ? async () => {
+            const reason = await confirmAction({
+              title: 'Tạm dừng dự án?', subject: project.name, action: 'Xác nhận tạm dừng', tone: 'amber',
+              message: 'Các công việc sẽ tạm ngừng cập nhật. Dữ liệu và lịch sử vẫn được giữ lại.',
+              reasonLabel: 'Lý do tạm dừng', initialReason: pauseDraft, onDraft: setPauseDraft,
+            });
+            if (reason) await runProjectWorkflow('Đã tạm dừng dự án.', () => projectApi.pauseProject(project.id, reason));
+          } : undefined}
+          onResumeProject={isProjectOperator ? async () => {
+            if (await confirmAction({ title: 'Tiếp tục dự án?', subject: project.name, message: 'Thành viên có thể cập nhật công việc trở lại.', action: 'Tiếp tục dự án', tone: 'green' })) {
+              await runProjectWorkflow('Đã tiếp tục dự án.', () => projectApi.resumeProject(project.id));
+            }
+          } : undefined}
+          onCompleteProject={async () => {
+            if (await confirmAction({ title: 'Hoàn thành dự án?', subject: project.name, message: 'Sau khi hoàn thành, dự án sẽ ngừng cho phép chỉnh sửa.', action: 'Xác nhận hoàn thành', tone: 'green' })) {
+              await runProjectWorkflow('Dự án đã được chuyển sang Hoàn thành.', () => projectApi.completeProject(project.id));
             }
           }}
-          onArchiveProject={() => {
-            if (window.confirm('Lưu trữ dự án này? Dữ liệu sẽ được giữ để tra cứu nhưng không thể chỉnh sửa.')) {
-              void runProjectWorkflow('Đã lưu trữ dự án.', () => projectApi.archiveProject(project.id));
+          onArchiveProject={async () => {
+            if (await confirmAction({ title: 'Lưu trữ dự án?', subject: project.name, message: 'Dữ liệu được giữ để tra cứu và không thể chỉnh sửa.', action: 'Lưu trữ', tone: 'amber' })) {
+              await runProjectWorkflow('Đã lưu trữ dự án.', () => projectApi.archiveProject(project.id));
             }
           }}
-          onApproveCompletion={() => void runProjectWorkflow('Đã phê duyệt hoàn thành dự án.', () => projectApi.decideCompletion(project.id, true))}
-          onRejectCompletion={() => void runProjectWorkflow('Đã từ chối yêu cầu.', () => projectApi.decideCompletion(project.id, false, completionReason))}
+          onApproveCompletion={async () => {
+            if (await confirmAction({ title: 'Phê duyệt hoàn thành dự án?', subject: project.name, action: 'Phê duyệt', tone: 'green' })) {
+              await runProjectWorkflow('Đã phê duyệt hoàn thành dự án.', () => projectApi.decideCompletion(project.id, true));
+            }
+          }}
+          onRejectCompletion={async () => {
+            const reason = await confirmAction({
+              title: 'Từ chối hoàn thành dự án?', subject: project.name, action: 'Từ chối', tone: 'red',
+              reasonLabel: 'Lý do từ chối', initialReason: completionReason, onDraft: setCompletionReason,
+            });
+            if (reason) await runProjectWorkflow('Đã từ chối yêu cầu.', () => projectApi.decideCompletion(project.id, false, reason));
+          }}
         />
       )}
 

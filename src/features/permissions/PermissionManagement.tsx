@@ -1,3 +1,6 @@
+import { UserAvatar } from '../../components/common/UserAvatar';
+import { confirmAction } from '../../components/common/ConfirmDialog';
+import { displayLabel } from '../../components/common/displayLabel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Search, ShieldCheck } from 'lucide-react';
 import { userApi } from '../../services/api/user.api';
@@ -53,7 +56,12 @@ export const PermissionManagement: React.FC = () => {
 
   const updateRole = async (user: User, role: Role) => {
     if (savingId !== null) return;
-    if (!window.confirm(`Đổi vai trò của ${user.full_name || user.name} thành ${roles.find(item => item.value === role)?.label || 'vai trò đã chọn'}?`)) return;
+    const before = user.system_role || user.role;
+    if (before === role || !await confirmAction({
+      title: 'Đổi vai trò hệ thống?', subject: user.full_name || user.name, tone: 'amber',
+      changes: [['Vai trò', displayLabel(before), displayLabel(role)]],
+      message: 'Quyền truy cập của tài khoản sẽ thay đổi.', action: 'Đổi vai trò',
+    })) return;
     setSavingId(user.id);
     setError('');
     setSuccess('');
@@ -109,7 +117,7 @@ export const PermissionManagement: React.FC = () => {
               return (
                 <div key={user.id} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold shrink-0">{(user.full_name || user.name || '?').charAt(0)}</div>
+                    <UserAvatar id={user.id} name={user.full_name || user.name} className="w-10 h-10 bg-blue-100 text-blue-700"/>
                     <div className="min-w-0"><div className="text-sm font-bold text-slate-800 truncate">{user.full_name || user.name}{isCurrentAccount && <span className="ml-2 text-[10px] text-blue-600">(Tài khoản hiện tại)</span>}</div><div className="text-[11px] text-slate-400 truncate">{user.email} • {department?.name || 'Chưa có phòng ban'}</div></div>
                   </div>
                   <select

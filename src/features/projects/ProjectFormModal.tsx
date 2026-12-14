@@ -1,3 +1,4 @@
+import { confirmAction, confirmDiscard, dateChange, type Change } from '../../components/common/ConfirmDialog';
 import { useDialog } from '../../hooks/useDialog';
 import { localDateKey } from '../../components/common/displayLabel';
 import { displayLabel } from '../../components/common/displayLabel';
@@ -33,9 +34,9 @@ export const ProjectFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSuc
     resolver: zodResolver(projectSchema),
     defaultValues: { name: '', description: '', leaderId: lockedLeaderId, startDate: today(), endDate: '' },
   });
-  const requestClose = () => {
+  const requestClose = async () => {
     if (isSubmitting) return;
-    if (!isDirty || window.confirm('Bạn có thay đổi chưa lưu. Đóng biểu mẫu?')) onClose();
+    if (!isDirty || await confirmDiscard()) onClose();
   };
   const dialogRef = useDialog(isOpen && !isPage, requestClose);
   useEffect(() => {
@@ -56,6 +57,21 @@ export const ProjectFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSuc
   if (!isOpen) return null;
   const submit = async (data: ProjectFormData) => {
     setSubmitError('');
+    if (initialProject) {
+      const changes: Change[] = [
+        ...dateChange('Ngày bắt đầu', initialProject.startDate ?? initialProject.start_date, data.startDate),
+        ...dateChange('Ngày kết thúc', initialProject.endDate ?? initialProject.end_date, data.endDate),
+      ];
+      const leaderChanged = lockedLeaderId !== String(data.leaderId);
+      if (leaderChanged) {
+        const next = leaders.find(user => String(user.id) === String(data.leaderId));
+        changes.unshift(['Người chủ trì', lockedLeaderName, next?.full_name || next?.name || String(data.leaderId)]);
+      }
+      if (changes.length && !await confirmAction({
+        title: 'Cập nhật dự án?', subject: initialProject.name, action: 'Lưu thay đổi', tone: 'amber', changes,
+        message: leaderChanged ? 'Người chủ trì mới sẽ tiếp nhận trách nhiệm quản lý dự án.' : undefined,
+      })) return;
+    }
     try { await onSubmitSuccess(data, !!initialProject); onClose(); }
     catch (error) { setSubmitError(error instanceof Error ? error.message : 'Không thể lưu dự án.'); }
   };

@@ -28,6 +28,7 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
   const {
     register,
     handleSubmit,
+    watch,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ReassignFormData>({
@@ -39,6 +40,8 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
     },
   });
 
+  const nextId = watch('newAssigneeId');
+  const nextUser = users.find(user => String(user.id) === String(nextId));
   if (!isOpen || !task) return null;
 
   const handleFormSubmit: SubmitHandler<ReassignFormData> = async (data) => {
@@ -75,9 +78,14 @@ export const ReassignTaskModal: React.FC<ReassignTaskModalProps> = ({
         <div className="my-3 p-3 bg-slate-50 rounded-2xl border border-slate-100 text-xs">
           <span className="text-[11px] text-slate-400 block mb-0.5">Công việc đang xử lý:</span>
           <span className="font-bold text-slate-800 block truncate">{task.title}</span>
-          <span className="text-[11px] text-slate-500 block mt-1">
-            Người phụ trách hiện tại: <strong className="text-slate-700">{task.assigneeName}</strong>
-          </span>
+          <div className="text-[11px] text-slate-500 block mt-1">
+            Người phụ trách
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-700">{task.assigneeName || 'Chưa phân công'}</span>
+              <span aria-hidden="true">→</span>
+              <strong className="text-blue-700">{nextUser?.full_name || nextUser?.name || 'Chọn người mới'}</strong>
+            </div>
+          </div>
         </div>
 
         {error && <p role="alert" className="my-2 text-xs text-red-700">{error}</p>}

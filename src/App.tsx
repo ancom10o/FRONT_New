@@ -1,3 +1,4 @@
+import { AvatarProvider } from './components/common/UserAvatar';
 import { RenderErrorBoundary } from './components/common/RenderErrorBoundary';
 import React, { useEffect, useState } from 'react';
 import { LoginView } from './features/auth/LoginView';
@@ -23,10 +24,11 @@ import { Role, User } from './types';
 const Screen: React.FC = () => {
   const { activeTab, currentUser } = useAuthStore();
   if (activeTab === 'messages') return <ComingSoonMessages />;
-  if (currentUser.role === 'HR' && !['members', 'departments', 'permissions'].includes(activeTab)) {
+  if (currentUser.role === 'HR' && !['members', 'departments', 'permissions', 'people-overview'].includes(activeTab)) {
     return <MembersWorkload />;
   }
-  if (activeTab === 'project-overview') return <PMOverview />;
+  if (activeTab === 'employee-overview') return <EmployeeOverview />;
+  if (activeTab === 'project-overview' && currentUser.role === 'ADMIN') return <PMOverview />;
   if (activeTab === 'people-overview') return <HROverview />;
   if (activeTab === 'projects') return <ProjectList />;
   if (activeTab === 'employee-projects') return <EmployeeProjects />;
@@ -38,10 +40,11 @@ const Screen: React.FC = () => {
   if (activeTab === 'alerts') return <AlertsView />;
   if (activeTab === 'timeline' || activeTab === 'gantt') return <ProjectTimelineView managerId={currentUser.role === 'MANAGER' ? String(currentUser.id) : undefined} />;
   if (activeTab === 'calendar') return <CalendarView managerId={currentUser.role === 'MANAGER' ? String(currentUser.id) : undefined} assigneeId={currentUser.role === 'EMPLOYEE' ? String(currentUser.id) : undefined} />;
-  return currentUser.role === 'EMPLOYEE' ? <EmployeeOverview /> : <PMOverview />;
+  return currentUser.role === 'ADMIN' ? <PMOverview /> : <EmployeeOverview />;
 };
 
 export const App: React.FC = () => {
+  const userId = useAuthStore(s => s.currentUser.id);
   const setCurrentUser = useAuthStore(s => s.setCurrentUser);
   const activeTab = useAuthStore(s => s.activeTab);
   const [loggedIn, setLoggedIn] = useState(() => Boolean(localStorage.getItem('accessToken')));
@@ -85,6 +88,7 @@ export const App: React.FC = () => {
   const isViewportList = isPortfolioGantt || ['members', 'manager-team', 'departments', 'permissions', 'projects', 'employee-projects', 'tasks', 'alerts'].includes(activeTab);
   const isViewportContent = isViewportList || activeTab === 'messages';
   return (
+    <AvatarProvider key={userId} userId={userId}>
     <div className="h-dvh min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-800">
       <Sidebar collapsed={collapsed} mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} onToggle={() => setCollapsed(value => !value)} />
       <div className={`flex h-full min-h-0 flex-col transition-all ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[272px]'}`}>
@@ -96,6 +100,7 @@ export const App: React.FC = () => {
         </main>
       </div>
     </div>
+    </AvatarProvider>
   );
 };
 export default App;

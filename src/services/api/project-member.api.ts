@@ -1,6 +1,7 @@
 import { apiClient, ApiResponse, unwrapResponse } from './client';
 
 export interface ProjectMember {
+  projectStatus?: string;
   projectId: number;
   userId: number;
   fullName: string;
