@@ -1,3 +1,4 @@
+import { rowAction } from '../../components/common/rowAction';
 import React, { useEffect, useState } from 'react';
 import { useAuthStore } from '../../store/auth.store';
 import { useFilterStore } from '../../store/filter.store';
@@ -185,7 +186,7 @@ export const ProjectList: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {displayedProjects.map((project) => {
                   const progress = Math.max(0, Math.min(100, Number(project.progressPercent ?? project.progress_percent ?? 0)));
-                  return <tr key={project.id} className="transition hover:bg-slate-50/70">
+                  return <tr key={project.id} {...rowAction(`Mở dự án ${project.name}`, () => setSelectedProject(project))} className="cursor-pointer focus-visible:outline-blue-500 transition hover:bg-slate-50/70">
                     <td className="px-5 py-3.5"><div className="font-semibold text-slate-800">{project.name}</div><div className="mt-1 max-w-sm truncate text-[10px] text-slate-400">{project.description || 'Chưa có mô tả'}</div></td>
                     <td className="px-4 py-3.5 text-slate-600">{project.leader_name || project.pmName || '—'}</td>
                     <td className="px-4 py-3.5"><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${projectStatusStyles[project.status]}`}>{projectStatusLabels[project.status]}</span></td>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { taskApi } from '../../services/api/task.api';
 import { Task } from '../../types';
+import { TaskDetailDialog } from '../tasks/TaskDetailDialog';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { projectApi } from '../../services/api/project.api';
@@ -11,6 +12,8 @@ interface CalendarViewProps {
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerId }) => {
+  const [detail, setDetail] = useState<Task | null>(null);
+  const [revision, setRevision] = useState(0);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [month, setMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState('');
@@ -44,7 +47,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
       })
       .finally(() => { if (active) setIsLoading(false); });
     return () => { active = false; };
-  }, [assigneeId, managerId]);
+  }, [assigneeId, managerId, revision]);
 
   const days = useMemo(() => {
     const year = month.getFullYear();
@@ -71,7 +74,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
           </div>
         </div>
         {error && <div role="alert" className="mb-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
-        {managerId && <div className="mb-3 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[10px] text-amber-800">Lịch chỉ hiển thị hạn công việc, chưa hỗ trợ lịch họp.</div>}
         {isLoading && <div role="status" className="mb-3 text-xs text-slate-400">Đang tải lịch công việc...</div>}
         <div className="grid grid-cols-7 gap-2 text-xs">
           {['T2','T3','T4','T5','T6','T7','CN'].map((name) => <div key={name} className="text-center text-slate-400 font-semibold py-2">{name}</div>)}
@@ -87,9 +89,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ assigneeId, managerI
       <div className="bg-white rounded-3xl border p-5 h-fit">
         <h3 className="font-bold text-sm">{selectedDate || 'Chọn một ngày'}</h3>
         <div className="mt-4 space-y-3">{selectedTasks.map((task) => (
-          <div key={task.id} className="border rounded-xl p-3 text-xs"><div className="font-semibold">{task.title}</div><div className="text-slate-500 mt-1">{task.projectName}</div><StatusBadge status={task.status} /></div>
+          <button type="button" key={task.id} onClick={() => setDetail(task)}
+            className="block w-full rounded-xl border p-3 text-left text-xs transition hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600">
+            <span className="block font-semibold">{task.title}</span>
+            <span className="mt-1 block text-slate-500">{task.projectName}</span>
+            <StatusBadge status={task.status} />
+          </button>
         ))}{selectedDate && !selectedTasks.length && <p className="text-xs text-slate-400">Không có công việc hạn trong ngày này.</p>}</div>
       </div>
+      {detail && <TaskDetailDialog detail={detail} onClose={() => setDetail(null)}
+        onChanged={() => setRevision(value => value + 1)} />}
     </div>
   );
 };

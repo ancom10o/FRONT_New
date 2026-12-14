@@ -1,3 +1,4 @@
+import { rowAction } from '../../components/common/rowAction';
 import { displayLabel } from '../../components/common/displayLabel';
 import React from 'react';
 import { useGetHRScorecards } from '../../hooks/useHR';
@@ -6,6 +7,7 @@ import { SkeletonTable } from '../../components/common/SkeletonTable';
 export const HRScorecard: React.FC = () => {
   const { scorecards, isLoading, error, refetch } = useGetHRScorecards();
 
+  const [expanded, setExpanded] = React.useState<string | null>(null);
   if (error) return <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button onClick={() => void refetch()} className="ml-3 text-blue-700">Thử lại</button></div>;
   if (!isLoading && !scorecards.length) return <div role="status" className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Chưa có dữ liệu phù hợp để hiển thị.</div>;
   return (
@@ -39,7 +41,9 @@ export const HRScorecard: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-50">
               {scorecards.map((item) => (
-                <tr key={item.userId} className="hover:bg-slate-50/70 transition">
+                <React.Fragment key={item.userId}>
+                <tr {...rowAction(`Chi tiết ${item.userName}`, () => setExpanded(old => old === String(item.userId) ? null : String(item.userId)))}
+                    aria-expanded={expanded === String(item.userId)} className="cursor-pointer hover:bg-slate-50/70 transition focus-visible:outline-blue-500">
                   <td className="py-3.5 pr-3">
                     <div className="font-bold text-slate-800">{item.userName}</div>
                     <div className="text-[11px] text-slate-400">{item.userEmail}</div>
@@ -55,6 +59,13 @@ export const HRScorecard: React.FC = () => {
                   <td className="py-3.5 text-center text-slate-600">{item.avgOverdueDays}</td>
                   <td className="py-3.5 text-center text-slate-600">{item.avgWeightScore}</td>
                 </tr>
+                {expanded === String(item.userId) && <tr>
+                  <td colSpan={9} className="bg-slate-50 p-4 text-xs text-slate-700">
+                      <b>{item.userName}</b> · Điểm tổng hợp {item.overallScore ?? '—'} · Xếp loại {item.rankTier || '—'}
+                      <p className="mt-1">Đã hoàn thành {item.completedTasks}/{item.totalTasks} công việc, trong đó {item.onTimeTasks} việc đúng hạn.</p>
+                  </td>
+                </tr>}
+                </React.Fragment>
               ))}
             </tbody>
           </table>

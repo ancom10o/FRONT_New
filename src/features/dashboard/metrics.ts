@@ -27,3 +27,14 @@ export function workloadUnits(tasks: {status: string; workload?: string | null}[
   return tasks.filter(isOpenTask).reduce((sum, task) =>
     sum + (task.workload === 'HIGH' ? 4 : task.workload === 'MEDIUM' ? 2 : 1), 0);
 }
+
+type DatedTask = { status: string; deadline?: string; dueDate?: string };
+
+export function nearestDeadlineFirst<T extends DatedTask>(tasks: T[], today = dateKey()) {
+  return tasks.map(task => {
+    const days = dayDifference(task.deadline || task.dueDate, today);
+    const group = !Number.isFinite(days) ? 2 : isOpenTask(task) ? 0 : 1;
+    return { task, days, group };
+  }).sort((a,b) => a.group - b.group || Math.abs(a.days) - Math.abs(b.days) || a.days - b.days)
+    .map(item => item.task);
+}

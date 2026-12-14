@@ -17,7 +17,7 @@ const bundle = await build({
   define: { 'import.meta.env.VITE_API_BASE_URL': '"/api"' },
 });
 globalThis.localStorage = { getItem: () => null };
-const { apiClient, dashboardApi, projectApi, taskApi, dayDifference, dateKey, completionPercent, workloadUnits, isOpenTask } =
+const { apiClient, dashboardApi, projectApi, taskApi, dayDifference, dateKey, completionPercent, workloadUnits, isOpenTask, nearestDeadlineFirst } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 test('Ngày Việt Nam, cuối năm và mốc cảnh báo 7 ngày', () => {
@@ -64,4 +64,12 @@ test('Đường dẫn API tổng hợp và ánh xạ trưởng phòng', async ()
   assert.equal((await dashboardApi.getOverview()).totalTasks,10);
   assert.equal((await dashboardApi.getHrOverview()).departments[0].manager_id,8);
   assert.deepEqual(urls,['/dashboard/overview','/dashboard/hr-overview']);
+});
+
+test('Ưu tiên hạn gần nhất, quá hạn trước khi bằng ngày, không đổi mảng gốc', () => {
+  const rows = [null, 14, 15, 10, 13, 14].map((day, id) => ({
+    id, deadline: day ? '2026-12-' + day : '', status: id === 1 ? 'DONE' : 'TODO',
+  }));
+  assert.deepEqual(nearestDeadlineFirst(rows, '2026-12-14').map(t => t.id), [5,4,2,3,1,0]);
+  assert.equal(rows[0].id, 0);
 });

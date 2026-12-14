@@ -110,6 +110,12 @@ const toBackendTask = (data: TaskUpdateData) => ({
 });
 
 export const taskApi = {
+  remindAssignee: async (id: Task['id'], expectedAssigneeId: Task['assigneeId']) => {
+    const response = await apiClient.post<ApiResponse<string>>(`/tasks/${id}/reminder`, null, {
+      params: { expectedAssigneeId },
+    });
+    return unwrapResponse(response.data);
+  },
   getTaskById: async (taskId: number | string): Promise<Task> => {
     const response = await apiClient.get<ApiResponse<BackendTask>>(`/tasks/${taskId}`);
     return unwrapTask(response.data);

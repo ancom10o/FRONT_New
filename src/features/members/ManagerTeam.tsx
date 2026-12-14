@@ -1,3 +1,5 @@
+import { StaffProfileDialog } from '../members/StaffProfileDialog';
+import { rowAction } from '../../components/common/rowAction';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BriefcaseBusiness, Search, Users } from 'lucide-react';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -9,6 +11,7 @@ import { useAuthStore } from '../../store/auth.store';
 
 export const ManagerTeam: React.FC = () => {
   const currentUser = useAuthStore((state) => state.currentUser);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projectCount, setProjectCount] = useState(0);
@@ -101,7 +104,7 @@ export const ManagerTeam: React.FC = () => {
                     <tbody className="divide-y divide-slate-100">
                       {visibleUsers.map((user) => {
                         const current = workload.get(String(user.id)) || { total: 0, inProgress: 0, overdue: 0 };
-                        return <tr key={user.id} className="hover:bg-slate-50/70">
+                        return <tr key={user.id} {...rowAction(`Xem hồ sơ ${user.name}`, () => setSelectedUser(user))} className="cursor-pointer focus-visible:outline-blue-500 hover:bg-slate-50/70">
                           <td className="px-5 py-3.5"><div className="font-semibold text-slate-800">{user.full_name || user.name}</div><div className="mt-1 text-[10px] text-slate-400">{user.email}</div></td>
                           <td className="px-4 py-3.5"><div className="flex items-center gap-1.5 text-slate-600"><BriefcaseBusiness className="h-3.5 w-3.5 text-slate-400" />{user.specialization || 'Chưa cập nhật chức vụ'}</div></td>
                           <td className="px-4 py-3.5 font-semibold text-blue-700">{current.inProgress}</td>
@@ -114,6 +117,7 @@ export const ManagerTeam: React.FC = () => {
                 </div>
               )}
       </section>
+      {selectedUser && <StaffProfileDialog selectedUser={selectedUser} departments={[]} onClose={() => setSelectedUser(null)} />}
     </div>
   );
 };

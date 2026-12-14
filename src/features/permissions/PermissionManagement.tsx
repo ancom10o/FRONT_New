@@ -1,3 +1,5 @@
+import { StaffProfileDialog } from '../members/StaffProfileDialog';
+import { rowAction } from '../../components/common/rowAction';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { confirmAction } from '../../components/common/ConfirmDialog';
 import { displayLabel } from '../../components/common/displayLabel';
@@ -19,6 +21,7 @@ const roles: Array<{ value: Role; label: string; description: string }> = [
 export const PermissionManagement: React.FC = () => {
   const { isAdmin, currentUser } = useAuthStore();
   const canManageRoles = isAdmin() || currentUser.role === 'HR';
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const { filters, setFilter } = useFilterStore();
@@ -115,7 +118,7 @@ export const PermissionManagement: React.FC = () => {
               const isLockedAdmin = currentUser.role === 'HR' && currentRole === 'ADMIN';
               const availableRoles = isAdmin() ? roles : roles.filter((role) => role.value !== 'ADMIN' || currentRole === 'ADMIN');
               return (
-                <div key={user.id} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
+                <div key={user.id} {...rowAction(`Xem hồ sơ ${user.name}`, () => setSelectedUser(user))} className="cursor-pointer focus-visible:outline-blue-500 p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <UserAvatar id={user.id} name={user.full_name || user.name} className="w-10 h-10 bg-blue-100 text-blue-700"/>
                     <div className="min-w-0"><div className="text-sm font-bold text-slate-800 truncate">{user.full_name || user.name}{isCurrentAccount && <span className="ml-2 text-[10px] text-blue-600">(Tài khoản hiện tại)</span>}</div><div className="text-[11px] text-slate-400 truncate">{user.email} • {department?.name || 'Chưa có phòng ban'}</div></div>
@@ -150,6 +153,7 @@ export const PermissionManagement: React.FC = () => {
           </div>
         </div>
       </div>
+      {selectedUser && <StaffProfileDialog selectedUser={selectedUser} departments={departments} onClose={() => setSelectedUser(null)} />}
     </div>
   );
 };

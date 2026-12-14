@@ -1,3 +1,4 @@
+import { rowAction } from '../../components/common/rowAction';
 import { confirmDeleteTask } from '../../components/common/ConfirmDialog';
 import { useDialog } from '../../hooks/useDialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { SkeletonTable } from '../../components/common/SkeletonTable';
 import { Eye, Plus, UserCheck, Edit2, Trash2, Search, SlidersHorizontal } from 'lucide-react';
 import { Task } from '../../types';
 import { TaskFormModal } from './TaskFormModal';
+import { nearestDeadlineFirst } from '../dashboard/metrics';
 import { isFinishedProject } from './projectStatus';
 import { ReassignTaskModal } from './ReassignTaskModal';
 import { TaskFormData } from '../../schema/task.schema';
@@ -104,11 +106,18 @@ export const TaskList: React.FC = () => {
   };
   const hasAnyAction = true;
   const projects = [...new Map(tasks.map((task) => [String(task.projectId), { id: String(task.projectId), name: task.projectName || 'Dự án' }])).values()];
-  const visibleTasks = tasks.filter((task) => `${task.title} ${task.assigneeName || ''} ${task.projectName || ''}`.toLowerCase().includes(search.toLowerCase()))
-    .filter((task) => status === 'ALL' || task.status === status)
+  const scopedTasks = tasks.filter((task) => `${task.title} ${task.assigneeName || ''} ${task.projectName || ''}`.toLowerCase().includes(search.toLowerCase()))
     .filter((task) => priority === 'ALL' || task.priority === priority)
-    .filter((task) => projectId === 'ALL' || String(task.projectId) === projectId)
-    .filter((task) => !onlyOverdue || (task.overdueDays || 0) > 0);
+    .filter((task) => projectId === 'ALL' || String(task.projectId) === projectId);
+  const matches = (task: Task, state: string, late: boolean) =>
+    (state === 'ALL' || task.status === state) && (!late || (task.overdueDays || 0) > 0);
+  const visibleTasks = nearestDeadlineFirst(scopedTasks.filter(task => matches(task, status, onlyOverdue)));
+  const cards = [
+    { label: 'Tất cả công việc', state: 'ALL', late: false, style: 'bg-slate-50 text-slate-800' },
+    { label: 'Đang thực hiện', state: 'IN_PROGRESS', late: false, style: 'bg-blue-50 text-blue-600' },
+    { label: 'Chờ duyệt', state: 'REVIEW', late: false, style: 'bg-violet-50 text-violet-600' },
+    { label: 'Quá hạn', state: 'ALL', late: true, style: 'bg-red-50 text-red-600' },
+  ];
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden rounded-3xl border border-slate-100 bg-white/90 p-5 shadow-sm">
@@ -139,17 +148,25 @@ export const TaskList: React.FC = () => {
       </div>
 
       <div className="grid shrink-0 grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          ['Đang hiển thị', visibleTasks.length, 'bg-slate-50 text-slate-800'],
-          ['Đang thực hiện', visibleTasks.filter((task) => task.status === 'IN_PROGRESS').length, 'bg-blue-50 text-blue-600'],
-          ['Chờ duyệt', visibleTasks.filter((task) => task.status === 'REVIEW').length, 'bg-violet-50 text-violet-600'],
-          ['Quá hạn', visibleTasks.filter((task) => (task.overdueDays || 0) > 0).length, 'bg-red-50 text-red-600'],
-        ].map(([label, value, style]) => (
-          <div key={String(label)} className={`rounded-2xl p-3 ${style}`}>
-            <div className="text-xl font-bold">{value as number}</div>
-            <div className="text-[11px] text-slate-500 mt-1">{String(label)}</div>
-          </div>
-        ))}
+        {cards.map(({ label, state, late, style }) => {
+          const selected = status === state && onlyOverdue === late;
+          const count = scopedTasks.filter(task => matches(task, state, late)).length;
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => {
+                setStatus(selected ? 'ALL' : state);
+                setOnlyOverdue(!selected && late);
+              }}
+              className={`rounded-2xl p-3 text-left transition hover:shadow-md focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${style} ${selected ? 'ring-2 ring-blue-600 shadow-sm' : 'hover:ring-1 hover:ring-blue-300'}`}
+            >
+              <span className="block text-xl font-bold">{count}</span>
+              <span className="mt-1 block text-[11px] text-slate-600">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex shrink-0 items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-2">
@@ -157,7 +174,7 @@ export const TaskList: React.FC = () => {
           {visibleTasks.length} việc
         </span>
         <div className="flex items-center gap-1 text-slate-400">
-          <span className="text-[10px]">Tất cả kết quả</span>
+          <span className="text-[10px]">Ưu tiên hạn chót gần nhất</span>
         </div>
       </div>
 
@@ -188,7 +205,7 @@ export const TaskList: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-50">
               {visibleTasks.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50/80 transition group">
+                <tr key={t.id} {...rowAction(`Mở công việc ${t.title}`, () => setDetailTask(t))} className="cursor-pointer focus-visible:outline-blue-500 hover:bg-slate-50/80 transition group">
                   <td className="py-3 pr-3">
                     <div className="font-bold text-slate-800">{t.title}</div>
                     <div className="text-[11px] text-slate-400">{t.description}</div>

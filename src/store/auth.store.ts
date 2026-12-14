@@ -18,12 +18,12 @@ interface AuthState {
   currentUser: User;
   adminArea: AdminArea;
   activeTab: string;
-  notificationTarget: { taskId?: string; projectId?: string; taskProjectId?: string; conversationId?: string; messageId?: string; profileRequestId?: string } | null;
+  notificationTarget: { departmentId?: string; taskId?: string; projectId?: string; taskProjectId?: string; conversationId?: string; messageId?: string; profileRequestId?: string } | null;
   setCurrentUser: (user: User) => void;
   setRole: (role: Role) => void;
   setAdminArea: (area: AdminArea) => void;
   setActiveTab: (tab: string) => void;
-  setNotificationTarget: (target: { taskId?: string; projectId?: string; taskProjectId?: string; conversationId?: string; messageId?: string; profileRequestId?: string } | null) => void;
+  setNotificationTarget: (target: { departmentId?: string; taskId?: string; projectId?: string; taskProjectId?: string; conversationId?: string; messageId?: string; profileRequestId?: string } | null) => void;
   isAdmin: () => boolean;
   canManageProject: () => boolean;
   canCreateProject: () => boolean;

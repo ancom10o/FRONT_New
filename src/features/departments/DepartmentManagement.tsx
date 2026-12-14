@@ -1,3 +1,4 @@
+import { rowAction } from '../../components/common/rowAction';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { StaffProfileDialog } from '../members/StaffProfileDialog';
 import { useDialog } from '../../hooks/useDialog';
@@ -96,6 +97,14 @@ export const DepartmentManagement: React.FC = () => {
     setSelectedDepartment(department);
     setError('');
   };
+
+  const departmentTarget = useAuthStore(state => state.notificationTarget?.departmentId);
+  useEffect(() => {
+    if (!departmentTarget || !departments.length) return;
+    const target = departments.find(item => String(item.id) === departmentTarget);
+    if (target) setSelectedDepartment(target);
+    useAuthStore.getState().setNotificationTarget(null);
+  }, [departmentTarget, departments]);
 
   const memberCount = (departmentId: number | string) =>
     users.filter((user) => user.status === 'ACTIVE' && String(user.departmentId ?? user.department_id) === String(departmentId)).length;
@@ -217,13 +226,13 @@ export const DepartmentManagement: React.FC = () => {
                 {filteredDepartments.map((department) => {
                   const count = memberCount(department.id);
                   return (
-                    <tr key={department.id} className="cursor-pointer transition hover:bg-slate-50/70" onClick={() => openDepartment(department)}>
+                    <tr key={department.id} {...rowAction(`Mở phòng ban ${department.name}`, () => openDepartment(department))} className="cursor-pointer focus-visible:outline-blue-500 transition hover:bg-slate-50/70">
                       <td className="px-5 py-3.5"><div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Building2 className="h-4 w-4" /></span><span><span className="block font-semibold text-slate-800">{department.name}</span><span className="mt-0.5 block max-w-xs truncate text-[10px] text-slate-400">{department.description || 'Chưa có mô tả'}</span></span></div></td>
                       <td className="px-4 py-3.5 text-slate-600">{managerNames(department.id)}</td>
                       <td className="px-4 py-3.5 text-center font-semibold text-slate-700">{count}</td>
                       <td className="px-4 py-3.5"><span className={`rounded-full px-2 py-1 text-[10px] font-medium ${count ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{count ? 'Có nhân sự' : 'Chưa có nhân sự'}</span></td>
                       {canManageDepartments && (
-                        <td className="px-5 py-3.5" onClick={(event) => event.stopPropagation()}>
+                        <td className="px-5 py-3.5">
                           <div className="flex justify-end gap-1">
                             <button title="Sửa phòng ban" onClick={() => openEdit(department)} className="rounded-lg p-1.5 hover:bg-blue-50"><Edit2 className="h-3.5 w-3.5 text-blue-600" /></button>
                           </div>
