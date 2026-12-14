@@ -1,0 +1,20 @@
+@media print {
+  body:has(.performance-page) :is(header, aside, nav, .print\:hidden, [role="dialog"]) {
+    display: none !important;
+  }
+  body:has(.performance-page), body:has(.performance-page) *:has(.performance-page),
+  [data-screen="performance"] {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+  .performance-page { print-color-adjust: exact; color: #172033; }
+  .performance-page .overflow-x-auto { overflow: visible; }
+  .performance-page :is(article, tr, h3, .shadow-sm:not(:has(table))) { break-inside: avoid; box-shadow: none; }
+  .performance-page :is(td, th) { padding: 5px; min-width: 0; font-size: 9pt; }
+  .performance-page h3 { break-after: avoid; }
+}

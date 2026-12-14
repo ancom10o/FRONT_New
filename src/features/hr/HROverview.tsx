@@ -1,3 +1,4 @@
+import { InsightPreview } from '../dashboard/PerformanceView';
 import { rowAction } from '../../components/common/rowAction';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -55,6 +56,7 @@ export const HROverview: React.FC = () => {
   ];
 
   return <div className="space-y-5">
+      <InsightPreview area="PEOPLE" />
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{kpis.map(({ label, value, note, icon: Icon, tone, action }) => <button key={label} onClick={action} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-semibold text-slate-500">{label}</p><strong className="mt-2 block text-2xl text-slate-900">{value}</strong></div><span className={`grid h-9 w-9 place-items-center rounded-xl ${tone}`}><Icon className="h-4 w-4" /></span></div><p className="mt-2 truncate text-[10px] text-slate-400">{note}</p></button>)}</section>
 
     <section className="grid gap-5 xl:grid-cols-[1.1fr_.9fr]">

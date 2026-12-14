@@ -1,3 +1,4 @@
+import { InsightPreview } from '../dashboard/PerformanceView';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -77,6 +78,7 @@ export const EmployeeOverview: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      <InsightPreview area="PEOPLE" />
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-600 p-6 text-white shadow-lg shadow-blue-200/60 sm:p-8">
         <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full border-[28px] border-white/10" aria-hidden="true" />
         <div className="absolute bottom-0 right-28 h-24 w-24 rounded-full bg-cyan-300/20 blur-2xl" aria-hidden="true" />

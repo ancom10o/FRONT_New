@@ -1,3 +1,4 @@
+import { PerformanceView } from './features/dashboard/PerformanceView';
 import { AvatarProvider } from './components/common/UserAvatar';
 import { RenderErrorBoundary } from './components/common/RenderErrorBoundary';
 import React, { useEffect, useState } from 'react';
@@ -23,6 +24,8 @@ import { Role, User } from './types';
 
 const Screen: React.FC = () => {
   const { activeTab, currentUser } = useAuthStore();
+  if (activeTab === 'people-report' && currentUser.role !== 'EMPLOYEE') return <PerformanceView key="people" area="PEOPLE" />;
+  if (activeTab === 'project-report' && ['ADMIN','MANAGER'].includes(currentUser.role)) return <PerformanceView key="projects" area="PROJECTS" />;
   if (activeTab === 'messages') return <ComingSoonMessages />;
   if (currentUser.role === 'HR' && !['members', 'departments', 'permissions', 'people-overview'].includes(activeTab)) {
     return <MembersWorkload />;
