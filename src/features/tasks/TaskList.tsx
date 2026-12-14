@@ -102,7 +102,7 @@ export const TaskList: React.FC = () => {
   const getProgress = (task: Task) => task.progressPercent ?? task.progress_percent ?? 0;
   const formatDate = (value?: string) => {
     const date = String(value || '').slice(0, 10);
-    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : 'Chưa cập nhật';
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : '—';
   };
   const hasAnyAction = true;
   const projects = [...new Map(tasks.map((task) => [String(task.projectId), { id: String(task.projectId), name: task.projectName || 'Dự án' }])).values()];
@@ -124,7 +124,6 @@ export const TaskList: React.FC = () => {
       <div className="flex shrink-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-sm font-bold text-slate-800">{isEmployee || currentUser.role === 'MANAGER' ? 'Công việc của tôi' : 'Bảng công việc'}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Trạng thái và tiến độ lấy từ tiến độ thực hiện và phê duyệt; mở chi tiết để thao tác đúng quy trình.</p>
         </div>
         <div className="flex items-center gap-2">
           {currentUser.role === 'ADMIN' && (
@@ -169,17 +168,8 @@ export const TaskList: React.FC = () => {
         })}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-2">
-        <span className="text-xs font-semibold text-blue-600">
-          {visibleTasks.length} việc
-        </span>
-        <div className="flex items-center gap-1 text-slate-400">
-          <span className="text-[10px]">Ưu tiên hạn chót gần nhất</span>
-        </div>
-      </div>
-
       {isLoading ? (
-        <SkeletonTable rows={5} cols={7} />
+        <SkeletonTable rows={5} cols={hasAnyAction ? 9 : 8} />
       ) : error ? <div role="alert" className="p-5 text-sm text-slate-700">{error} <button type="button" onClick={() => void refetch()} className="font-semibold text-blue-700">Thử lại</button></div> : visibleTasks.length === 0 ? (
         <EmptyState
           title={tasks.length ? 'Không tìm thấy công việc phù hợp' : isEmployee ? 'Bạn chưa được giao công việc nào' : 'Không tìm thấy công việc'}
@@ -189,41 +179,64 @@ export const TaskList: React.FC = () => {
         />
       ) : (
         <div className="bounded-list-region">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[1280px] table-fixed text-left text-xs [overflow-wrap:anywhere] [&_th]:whitespace-nowrap [&_th]:px-2 [&_th]:py-3 [&_td]:px-2">
+            <colgroup>
+              <col />
+              <col className="w-[16%]" />
+              <col className="w-[11%]" />
+              <col className="w-[10%]" />
+              <col className="w-[130px]" />
+              <col className="w-[86px]" />
+              <col className="w-[128px]" />
+              <col className="w-[148px]" />
+              {hasAnyAction && <col className="w-[120px]" />}
+            </colgroup>
             <thead className="sticky top-0 z-10 bg-white">
               <tr className="border-b border-slate-100 text-slate-400 font-medium">
-                <th className="pb-3 font-semibold">Công việc</th>
-                <th className="pb-3 font-semibold">Dự án</th>
-                <th className="pb-3 font-semibold">Người phụ trách</th>
-                <th className="pb-3 font-semibold">Phòng ban</th>
-                <th className="pb-3 font-semibold">Trạng thái</th>
-                <th className="pb-3 font-semibold min-w-32">Tiến độ</th>
-                <th className="pb-3 font-semibold">Ưu tiên</th>
-                <th className="pb-3 font-semibold">Hạn chót</th>
-                {hasAnyAction && <th className="pb-3 font-semibold text-center w-28">Hành động</th>}
+                <th className="font-semibold">Công việc</th>
+                <th className="font-semibold">Dự án</th>
+                <th className="font-semibold">Người phụ trách</th>
+                <th className="font-semibold">Phòng ban</th>
+                <th className="font-semibold">Trạng thái</th>
+                <th className="font-semibold">Tiến độ</th>
+                <th className="font-semibold">Ưu tiên</th>
+                <th className="font-semibold">Thời gian</th>
+                {hasAnyAction && <th className="font-semibold text-center">Hành động</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {visibleTasks.map((t) => (
                 <tr key={t.id} {...rowAction(`Mở công việc ${t.title}`, () => setDetailTask(t))} className="cursor-pointer focus-visible:outline-blue-500 hover:bg-slate-50/80 transition group">
-                  <td className="py-3 pr-3">
+                  <td className="py-3">
                     <div className="font-bold text-slate-800">{t.title}</div>
                     <div className="text-[11px] text-slate-400">{t.description}</div>
                   </td>
-                  <td className="py-3 pr-3 text-slate-600 font-medium">{t.projectName}</td>
-                  <td className="py-3 pr-3 font-semibold text-slate-700">{t.assigneeName}</td>
-                  <td className="py-3 pr-3 text-slate-500">{t.departmentName}</td>
-                  <td className="py-3 pr-3">
+                  <td className="py-3 text-slate-600 font-medium">{t.projectName}</td>
+                  <td className="py-3 font-semibold text-slate-700">{t.assigneeName}</td>
+                  <td className="py-3 text-slate-500">{t.departmentName}</td>
+                  <td className="py-3">
                     <div className="flex flex-wrap gap-1"><StatusBadge status={t.status} />{(t.overdueDays || 0) > 0 && <span className="rounded-full bg-red-50 px-2 py-1 text-[10px] font-semibold text-red-600">Quá hạn</span>}</div>
                   </td>
-                  <td className="py-3 pr-3">
-                    <button type="button" onClick={() => setDetailTask(t)} className="min-w-28 text-left group" aria-label={`Mở chi tiết công việc ${t.title}`}><div className="mb-1 flex items-center justify-between text-[10px]"><span className="text-slate-400 group-hover:text-blue-600">Việc cần kiểm tra</span><span className="font-bold text-slate-700">{getProgress(t)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style={{ width: `${getProgress(t)}%` }} /></div></button>
+                  <td className="py-3">
+                    <button type="button" onClick={() => setDetailTask(t)} className="w-full text-left group" aria-label={`Mở chi tiết công việc ${t.title}`}>
+                      <span className="mb-1 block text-center text-[11px] font-semibold tabular-nums text-slate-700">{getProgress(t)}%</span>
+                      <span className="block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <span className="block h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style={{ width: `${getProgress(t)}%` }} />
+                      </span>
+                    </button>
                   </td>
-                  <td className="py-3 pr-3">
+                  <td className="py-3">
                     <PriorityBadge priority={t.priority} />
                     <div className="mt-1 text-[10px] text-violet-700">Khối lượng: {t.workload ? { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao' }[t.workload] : 'Chưa cập nhật'}</div>
                   </td>
-                  <td className="py-3 text-slate-500 whitespace-nowrap">{formatDate(t.deadline || t.dueDate)}</td>
+                  <td className="py-3 whitespace-nowrap">
+                    <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[11px] tabular-nums text-slate-700">
+                      <span className="text-slate-500">Bắt đầu</span>
+                      <span>{formatDate(t.startDate || t.start_date)}</span>
+                      <span className="text-slate-500">Kết thúc</span>
+                      <span>{formatDate(t.deadline || t.dueDate)}</span>
+                    </div>
+                  </td>
                   {hasAnyAction && (
                     <td className="py-3 text-center">
                       <div className="flex items-center justify-center gap-1 opacity-80 group-hover:opacity-100">

@@ -1,5 +1,6 @@
+import { NexoraBrand } from '../../components/common/NexoraBrand';
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Building2, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole, LogIn, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import { authApi } from '../../services/api/auth.api';
 import { useAuthStore } from '../../store/auth.store';
 import { Role, User } from '../../types';
@@ -48,135 +49,114 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn, notice }) => {
   };
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#eef4ff] font-['Plus_Jakarta_Sans',sans-serif]">
-      <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-blue-300/25 blur-3xl motion-safe:animate-pulse" aria-hidden="true" />
-      <div className="absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-indigo-300/20 blur-3xl motion-safe:animate-pulse" aria-hidden="true" />
-
-      <div className="relative grid min-h-screen lg:grid-cols-[minmax(0,1.08fr)_minmax(440px,0.92fr)]">
-        <section className="relative hidden overflow-hidden bg-gradient-to-br from-[#0b2e6f] via-[#164ea3] to-[#2878d7] lg:flex lg:flex-col lg:justify-between lg:p-14 xl:p-16">
-          <div className="absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '28px 28px' }} aria-hidden="true" />
-          <div className="relative flex items-center gap-3 text-white">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20 backdrop-blur">
-              <Building2 className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="font-bold tracking-tight">Nexora</p>
-              <p className="text-xs text-blue-100">Không gian làm việc</p>
-            </div>
-          </div>
-
-          <div className="relative max-w-xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-50 backdrop-blur">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Không gian làm việc an toàn
-            </span>
-            <h2 className="mt-6 text-4xl font-bold leading-tight text-white xl:text-5xl">
-              Một nơi để đội ngũ cùng tiến nhanh hơn.
-            </h2>
-            <div className="mt-8 grid max-w-md grid-cols-2 gap-3">
-              {['Quản lý dự án', 'Theo dõi tiến độ', 'Cập nhật tự động', 'Hiệu suất nhân sự'].map((item) => (
-                <div key={item} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.08] px-3.5 py-3 text-sm text-blue-50 backdrop-blur">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
-                  {item}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="flex items-center justify-center bg-white/70 px-5 py-10 backdrop-blur-sm sm:px-10 lg:bg-white lg:px-12">
-          <div className="w-full max-w-md">
-            <div className="mb-9 flex items-center gap-3 lg:hidden">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-200">
-                <Building2 className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="font-bold text-slate-800">Nexora</span>
+    <main className="grid min-h-dvh bg-white lg:grid-cols-2">
+      <NexoraArtwork />
+      <section className="flex items-center justify-center px-6 py-12 sm:px-12">
+        <div className="w-full max-w-[396px]">
+          <div className="mb-14"><NexoraBrand /></div>
+          <form onSubmit={submit} className="space-y-7 animate-fade-in motion-reduce:animate-none" aria-label="Đăng nhập hệ thống">
+            <div className="pb-2">
+              <h1 className="text-3xl font-extrabold tracking-[-0.04em] text-slate-900 sm:text-4xl">Chào mừng trở lại</h1>
             </div>
 
-            <form onSubmit={submit} className="space-y-6 animate-fade-in motion-reduce:animate-none" aria-label="Đăng nhập hệ thống">
-              <div>
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                  <LockKeyhole className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <h1 className="text-3xl font-bold tracking-tight text-slate-900">Chào mừng trở lại</h1>
+            {error && (
+              <div ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 outline-none focus:ring-2 focus:ring-red-300">
+                {error}
               </div>
+            )}
 
-              {error && (
-                <div ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 outline-none focus:ring-2 focus:ring-red-300">
-                  {error}
+            <div className="space-y-5">
+              <label htmlFor="login-email" className="block text-sm font-semibold text-slate-700">
+                Email
+                <div className="relative mt-2">
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                  <input
+                    id="login-email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    type="email"
+                    autoComplete="username"
+                    required
+                    placeholder="ten@example.com"
+                    className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                  />
                 </div>
+              </label>
+
+              <label htmlFor="login-password" className="block text-sm font-semibold text-slate-700">
+                Mật khẩu
+                <div className="relative mt-2">
+                  <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                  <input
+                    id="login-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    placeholder="Nhập mật khẩu"
+                    className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-11 pr-12 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    aria-pressed={showPassword}
+                    className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#204de5] hover:bg-[#153bc0] py-3.5 text-sm font-bold text-white transition-colors duration-200 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            >
+              {loading ? (
+                <>
+                  <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                  Đang đăng nhập...
+                </>
+              ) : (
+                <>
+                  Đăng nhập
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
+                </>
               )}
-
-              <div className="space-y-5">
-                <label htmlFor="login-email" className="block text-sm font-semibold text-slate-700">
-                  Email công ty
-                  <div className="relative mt-2">
-                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                    <input
-                      id="login-email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      type="email"
-                      autoComplete="username"
-                      required
-                      placeholder="ten@congty.com"
-                      className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                    />
-                  </div>
-                </label>
-
-                <label htmlFor="login-password" className="block text-sm font-semibold text-slate-700">
-                  Mật khẩu
-                  <div className="relative mt-2">
-                    <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                    <input
-                      id="login-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      required
-                      placeholder="Nhập mật khẩu"
-                      className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-11 pr-12 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                      aria-pressed={showPassword}
-                      className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                    </button>
-                  </div>
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-blue-200 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-              >
-                {loading ? (
-                  <>
-                    <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                    Đang đăng nhập...
-                  </>
-                ) : (
-                  <>
-                    <LogIn className="h-4 w-4" aria-hidden="true" />
-                    Đăng nhập
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-
-
-
-            </form>
-          </div>
-        </section>
-      </div>
+            </button>
+          </form>
+        </div>
+      </section>
     </main>
   );
 };
+
+function NexoraArtwork() {
+  return (
+    <div aria-hidden="true" className="relative hidden overflow-hidden bg-[#133fd4] lg:block">
+      <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 800 900" fill="none">
+        <g strokeWidth="3.5" strokeLinecap="round">
+          {Array.from({ length: 32 }, (_, i) => {
+            const t = i / 31;
+            const left = 110 + 164 * t;
+            const right = 526 + 164 * t;
+            const top = 320 - 140 * t;
+            const bottom = 720 - 140 * t;
+            return (
+              <path key={i} stroke={i === 31 ? '#baffd9' : '#eff6ff'} strokeOpacity={0.32 + 0.68 * t}
+                d={`M${-480 + t * 350} 1600
+                  C${-350 + t * 380} 850 ${left} 840 ${left} 550
+                  V${top + 65} Q${left} ${top - 42} ${left + 73} ${top + 31}
+                  L${right - 73} ${bottom - 31} Q${right} ${bottom + 42} ${right} ${bottom - 65}
+                  V430`} />
+            );
+          })}
+        </g>
+        <path d="M608 145C619 239 629 249 723 260C629 271 619 281 608 375C597 281 587 271 493 260C587 249 597 239 608 145Z" fill="#baffd9" />
+      </svg>
+    </div>
+  );
+}

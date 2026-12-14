@@ -111,8 +111,9 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
     setAdding(true);
     setError('');
     try {
+      setProjectRole('MEMBER');
       for (const user of selectedUsers) {
-        await projectMemberApi.addMember(project.id, { userId: Number(user.id), projectRole: user.role === 'MANAGER' ? projectRole : 'MEMBER' });
+        await projectMemberApi.addMember(project.id, { userId: Number(user.id), projectRole: user.role === 'MANAGER' ? selectedRole : 'MEMBER' });
         setSelectedUsers(current => current.filter(item => item.id !== user.id));
       }
       setSelectedUserId('');
@@ -155,7 +156,10 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
 
   if (!project) return null;
   const canManage = canManageProject(currentUser, project);
-  const hasSelectedManager = selectedUsers.some(user => user.role === 'MANAGER');
+  const hasManager = members.some(member => member.projectRole?.toUpperCase() === 'PROJECT_MANAGER');
+  const managerCount = selectedUsers.filter(user => user.role === 'MANAGER').length;
+  const canAssignManager = canManage && !hasManager && managerCount === 1 && !loading;
+  const selectedRole = canAssignManager ? projectRole : 'MEMBER';
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onMouseDown={() => { if (!adding && !memberBusy) onClose(); }}>
@@ -171,9 +175,9 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
             <option value="">Chọn nhân sự</option>
             {availableUsers.map((user) => <option key={user.id} value={user.id}>{user.full_name || user.name}</option>)}
           </select>
-          <select aria-label="Vai trò của thành viên mới" value={projectRole} onChange={(event) => setProjectRole(event.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          <select aria-label="Vai trò của thành viên mới" value={selectedRole} onChange={(event) => setProjectRole(event.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
             <option value="MEMBER">Thành viên</option>
-            {canManage && hasSelectedManager && <option value="PROJECT_MANAGER">Quản lý dự án</option>}
+            {canAssignManager && <option value="PROJECT_MANAGER">Quản lý dự án</option>}
           </select>
 <button onClick={addSelectedMembers} disabled={adding || memberBusy || !selectedUsers.length} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold disabled:opacity-50">Thêm thành viên</button>
         </div>{selectedUsers.length > 0 && <div className="member-selection max-h-[12dvh] overflow-y-auto overscroll-contain rounded-xl border border-blue-100 bg-blue-50/50 p-3"><p className="text-[10px] font-bold text-blue-700">Đã chọn ({selectedUsers.length})</p>{selectedUsers.map((user) => <div key={user.id} className="mt-2 flex items-center justify-between text-xs"><span>{user.full_name || user.name} - {user.departmentName || user.department_name || 'Chưa có phòng ban'}</span><button type="button" onClick={() => setSelectedUsers((current) => current.filter((item) => item.id !== user.id))} className="text-red-500">Bỏ</button></div>)}</div>}</fieldset>}
@@ -182,7 +186,7 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
             <div key={member.userId} className="py-3 flex items-center gap-3">
               <UserAvatar id={member.userId} name={member.fullName} className="h-9 w-9 bg-blue-50 text-xs text-blue-600"/>
               <div className="flex-1 min-w-0"><div className="text-xs font-bold text-slate-800 truncate">{member.fullName}</div><div className="text-[11px] text-slate-400 truncate">{member.email}</div></div>
-              {canManage && String(member.userId) !== String((project.leader_id ?? project.pmId)) ? <select disabled={adding || memberBusy} aria-label={`Vai trò của ${member.fullName}`} value={member.projectRole} onChange={(event) => void updateRole(member, event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-600"><option value="MEMBER">Thành viên</option>{users.find((user) => String(user.id) === String(member.userId))?.role === 'MANAGER' && <option value="PROJECT_MANAGER">Quản lý dự án</option>}</select> : <span className="px-2 py-1 rounded-lg bg-slate-100 text-[10px] text-slate-600">{String(member.userId) === String((project.leader_id ?? project.pmId)) ? 'Chủ trì dự án' : (member.projectRole === 'PROJECT_MANAGER' ? 'Quản lý dự án' : 'Thành viên')}</span>}
+              {canManage && String(member.userId) !== String((project.leader_id ?? project.pmId)) ? <select disabled={adding || memberBusy} aria-label={`Vai trò của ${member.fullName}`} value={member.projectRole} onChange={(event) => void updateRole(member, event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-600"><option value="MEMBER">Thành viên</option>{(member.projectRole === 'PROJECT_MANAGER' || (!hasManager && users.find((user) => String(user.id) === String(member.userId))?.role === 'MANAGER')) && <option value="PROJECT_MANAGER">Quản lý dự án</option>}</select> : <span className="px-2 py-1 rounded-lg bg-slate-100 text-[10px] text-slate-600">{String(member.userId) === String((project.leader_id ?? project.pmId)) ? 'Chủ trì dự án' : (member.projectRole === 'PROJECT_MANAGER' ? 'Quản lý dự án' : 'Thành viên')}</span>}
               {canManage && String(member.userId) !== String((project.leader_id ?? project.pmId)) && <button disabled={adding || memberBusy} aria-label={`Gỡ ${member.fullName} khỏi dự án`} onClick={() => removeMember(member)} className="p-2 rounded-lg hover:bg-red-50 text-red-500"><Trash2 className="w-4 h-4" /></button>}
             </div>
           ))}

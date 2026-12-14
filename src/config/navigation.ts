@@ -15,7 +15,6 @@ export const adminProjectNavigation: NavItem[] = [
   { id: 'tasks', label: 'Công việc', description: 'Theo dõi thực hiện và phê duyệt', icon: ListChecks },
   { id: 'timeline', label: 'Timeline', description: 'Các mốc trên trục thời gian', icon: GanttChart },
   { id: 'alerts', label: 'Cảnh báo', description: 'Quá hạn và rủi ro cần chú ý', icon: Bell },
-  { id: 'calendar', label: 'Lịch', description: 'Hạn công việc toàn hệ thống', icon: CalendarDays },
 ];
 export const adminPeopleNavigation: NavItem[] = [
   { id: 'people-overview', label: 'Tổng quan', description: 'Quy mô và cơ cấu nhân sự', icon: LayoutDashboard },

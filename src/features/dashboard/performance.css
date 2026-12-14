@@ -18,3 +18,55 @@
   .performance-page :is(td, th) { padding: 5px; min-width: 0; font-size: 9pt; }
   .performance-page h3 { break-after: avoid; }
 }
+
+@media screen {
+  .project-performance .overdue-panel { padding: 14px 18px; }
+  .overdue-scroll {
+    --row-height: 36px;
+    --head-height: 34px;
+    max-height: calc(var(--head-height) + 5 * var(--row-height));
+    scroll-padding-top: var(--head-height);
+  }
+  .overdue-scroll :is(th, td) {
+    padding: 0 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .overdue-scroll th { height: var(--head-height); font-weight: 600; }
+  .overdue-scroll td { height: var(--row-height); border-top: 1px solid #f1f5f9; }
+}
+
+@media screen and (min-width: 1280px) and (max-height: 940px) {
+  .project-performance .grid > section { padding-block: 12px; }
+  .project-performance .grid > section > .my-4 { margin-block: 8px; }
+  .project-performance .grid > section > .space-y-2 > * + * { margin-top: 4px; }
+  .project-performance .grid > .py-4 { padding-block: 10px; }
+  .project-performance .overdue-scroll { --row-height: 32px; --head-height: 32px; }
+}
+
+@media screen {
+  .people-performance { --staff-height: 40px; }
+  .people-performance > fieldset { padding-block: 6px; }
+  .people-performance .grid > section, .people-performance > section { padding: 12px 16px; }
+  .people-performance .grid > .py-4 { padding-block: 10px; }
+  .people-performance .grid > section > .my-4 { margin-block: 8px; }
+  .people-performance .grid > section > .space-y-2 > * + * { margin-top: 3px; }
+  .staff-scroll {
+    max-height: calc(32px + 5 * var(--staff-height));
+    scroll-padding-top: 32px;
+  }
+  .staff-scroll :is(th, td:not([colspan])) {
+    padding: 0 8px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .staff-scroll th { height: 32px; }
+  .staff-scroll td:not([colspan]) { height: var(--staff-height); border-bottom: 1px solid #f1f5f9; }
+}
+@media screen and (max-height: 900px) {
+  .people-performance { --staff-height: 34px; }
+  .people-performance > :not([hidden]) ~ :not([hidden]) { margin-top: 8px; }
+  .people-performance .grid > section > .space-y-2 > * + * { margin-top: 0; }
+}

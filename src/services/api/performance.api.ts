@@ -1,9 +1,9 @@
 import { apiClient, ApiResponse, unwrapResponse } from './client';
 
 export type Area = 'PROJECTS' | 'PEOPLE';
-export type Staff = { id:number; name:string; units:number; capacity:number; open:number; assigned:number; completed:number; onTime:number; delayed:number };
-export type Scope = {key:string; name:string};
-export type Range = {scope:string; start:string; end:string};
+export type Staff = { overdue:number; id:number; name:string; units:number; capacity:number; open:number; assigned:number; completed:number; onTime:number; delayed:number };
+export type Scope = {key:string; name:string; status?:string|null; startDate?:string|null; endDate?:string|null};
+export type Range = {scope:string; start:string; end:string; calendarMonth?:boolean};
 export type Period = {
   start:string; end:string; created:number; assigned:number; completed:number; onTime:number;
   delayed:number; unknown:number; review:number; openLate:number; lateDays:number;
@@ -15,8 +15,9 @@ export type Load = {
 export type Group = {scope:Scope; period:Period; load:Load|null};
 export type Report = Group & {
   previous:Period; priorLoad:Load|null; groups:Group[]; measured:string;
-  staff?:Staff[]; waitingDependencies?:number|null;
-  alerts:{id:number; title:string; deadline:string; status:string}[];
+  breakdown?: {id:number|null; title:string|null; project:string|null; assignee:string|null; deadline:string|null; completed:string|null; status:string|null; metrics:string[]}[];
+  staff?:Staff[];
+  alerts:{id:number; title:string; deadline:string; status:string; projectName?:string; assigneeName?:string|null}[];
 };
 export type Insight = {summary:string; trends:string[]; risks:string[]; actions:string[]};
 export type Saved = {id:number; generated:string; report:Report; insight:Insight};

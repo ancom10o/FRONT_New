@@ -126,7 +126,9 @@ export const EmployeeOverview: React.FC = () => {
         <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h2 className="text-sm font-bold text-slate-800">Công việc cần tập trung</h2>
-            <p className="mt-1 text-xs text-slate-400">Các việc chưa hoàn thành, sắp xếp theo hạn chót</p>
+            {currentUser.role !== 'MANAGER' && (
+              <p className="mt-1 text-xs text-slate-400">Các việc chưa hoàn thành, sắp xếp theo hạn chót</p>
+            )}
           </div>
           <button type="button" onClick={() => setActiveTab('tasks')} className="inline-flex items-center gap-1 self-start text-xs font-semibold text-blue-600 hover:text-blue-700 sm:self-auto">
             Xem tất cả <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -151,3 +151,6 @@ div.popup-body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* The timeline has a dedicated horizontal scrollbar above the date header. */
+.timeline-viewport::-webkit-scrollbar:horizontal { height: 0; }
