@@ -1,4 +1,4 @@
-import { InsightPreview } from '../dashboard/PerformanceView';
+import { InsightPreview, OverviewPreview } from './PerformanceView';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -78,7 +78,15 @@ export const EmployeeOverview: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <InsightPreview area="PEOPLE" />
+      {currentUser.role === 'MANAGER' ? <InsightPreview area="PEOPLE" /> : (
+        <OverviewPreview
+          title="Tiến độ công việc của tôi"
+          summary={isLoading ? 'Đang tải công việc…' : error ? 'Chưa thể tải tiến độ công việc.'
+            : stats.active === 0 ? 'Bạn không còn công việc nào cần xử lý.'
+            : `${stats.active} việc chưa hoàn thành · ${stats.overdue} việc quá hạn · ${stats.dueSoon} việc đến hạn trong 3 ngày tới`}
+          onOpen={() => setActiveTab('tasks')}
+        />
+      )}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-600 p-6 text-white shadow-lg shadow-blue-200/60 sm:p-8">
         <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full border-[28px] border-white/10" aria-hidden="true" />
         <div className="absolute bottom-0 right-28 h-24 w-24 rounded-full bg-cyan-300/20 blur-2xl" aria-hidden="true" />
@@ -124,12 +132,7 @@ export const EmployeeOverview: React.FC = () => {
 
       <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div>
-            <h2 className="text-sm font-bold text-slate-800">Công việc cần tập trung</h2>
-            {currentUser.role !== 'MANAGER' && (
-              <p className="mt-1 text-xs text-slate-400">Các việc chưa hoàn thành, sắp xếp theo hạn chót</p>
-            )}
-          </div>
+          <h2 className="text-sm font-bold text-slate-800">Công việc cần tập trung</h2>
           <button type="button" onClick={() => setActiveTab('tasks')} className="inline-flex items-center gap-1 self-start text-xs font-semibold text-blue-600 hover:text-blue-700 sm:self-auto">
             Xem tất cả <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

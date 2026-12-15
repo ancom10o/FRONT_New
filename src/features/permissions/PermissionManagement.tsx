@@ -13,14 +13,16 @@ import { useFilterStore } from '../../store/filter.store';
 
 const roles: Array<{ value: Role; label: string; description: string }> = [
   { value: 'ADMIN', label: 'Quản trị viên', description: 'Toàn quyền quản trị hệ thống' },
-  { value: 'HR', label: 'Quản lý nhân sự', description: 'Quản lý tài khoản, hồ sơ, phòng ban và yêu cầu nhân sự; không xem theo dõi hiệu suất hoặc cấp vai trò quản trị viên' },
+  { value: 'HR', label: 'Nhân sự (HR)', description: 'Quản lý hồ sơ và duyệt yêu cầu. Trưởng phòng nhân sự được quản lý phòng ban và phân quyền ngoài Admin.' },
   { value: 'MANAGER', label: 'Quản lý', description: 'Quản lý dự án, công việc và nhân sự; vai trò phụ trách được gán riêng theo từng dự án' },
   { value: 'EMPLOYEE', label: 'Nhân viên', description: 'Thực hiện và cập nhật công việc được giao' },
 ];
 
 export const PermissionManagement: React.FC = () => {
   const { isAdmin, currentUser } = useAuthStore();
-  const canManageRoles = isAdmin() || currentUser.role === 'HR';
+  const access = useAuthStore(s => s.departmentAccess);
+  const hrHead = access?.hrHead;
+  const canManageRoles = isAdmin() || (currentUser.role === 'HR' && hrHead);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -94,9 +96,14 @@ export const PermissionManagement: React.FC = () => {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
       <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-sm">
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><ShieldCheck className="w-5 h-5" /></div>
-          <div><h2 className="text-sm font-bold text-slate-800">Quản lý vai trò người dùng</h2><p className="text-xs text-slate-400 mt-1">Bộ phận nhân sự có thể quản lý vai trò nhân sự nhưng không thể cấp hoặc thay đổi vai trò quản trị viên.</p></div>
+          <div>
+            <h2 className="text-sm font-bold text-slate-800">Quản lý vai trò người dùng</h2>
+            {currentUser.role !== 'HR' && (
+              <p className="text-xs text-slate-400 mt-1">Bộ phận nhân sự có thể quản lý vai trò nhân sự nhưng không thể cấp hoặc thay đổi vai trò quản trị viên.</p>
+            )}
+          </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
           <label className="relative"><Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" /><input value={search} onChange={(event) => setFilter('searchTerm', event.target.value)} placeholder="Tìm nhân sự..." className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-400" /></label>
@@ -116,7 +123,9 @@ export const PermissionManagement: React.FC = () => {
               const department = departments.find((item) => String(item.id) === String(user.departmentId ?? user.department_id));
               const isCurrentAccount = String(user.id) === String(currentUser.id);
               const isLockedAdmin = currentUser.role === 'HR' && currentRole === 'ADMIN';
-              const availableRoles = isAdmin() ? roles : roles.filter((role) => role.value !== 'ADMIN' || currentRole === 'ADMIN');
+              const inHr = !!access && String(department?.id) === String(access.hrDepartmentId);
+              const availableRoles = roles.filter(({ value }) => value === currentRole ||
+                (inHr ? value === 'HR' : value !== 'HR' && (isAdmin() || value !== 'ADMIN')));
               return (
                 <div key={user.id} {...rowAction(`Xem hồ sơ ${user.name}`, () => setSelectedUser(user))} className="cursor-pointer focus-visible:outline-blue-500 p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -126,10 +135,10 @@ export const PermissionManagement: React.FC = () => {
                   <select
                     aria-label={`Vai trò của ${user.full_name || user.name}`}
                     value={currentRole}
-                    disabled={savingId !== null || loading || isCurrentAccount || isLockedAdmin}
+                    disabled={!access || availableRoles.length === 1 || savingId !== null || loading || isCurrentAccount || isLockedAdmin || String(department?.manager_id) === String(user.id)}
                     onChange={(event) => updateRole(user, event.target.value as Role)}
                     className="md:w-52 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs disabled:opacity-60"
-                    title={isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : isLockedAdmin ? 'Chỉ quản trị viên mới có thể thay đổi vai trò quản trị viên' : undefined}
+                    title={String(department?.manager_id) === String(user.id) ? 'Cần miễn nhiệm trước khi đổi vai trò' : isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : isLockedAdmin ? 'Chỉ quản trị viên mới có thể thay đổi vai trò quản trị viên' : undefined}
                   >
                     {availableRoles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                   </select>

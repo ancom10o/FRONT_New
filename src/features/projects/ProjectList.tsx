@@ -32,7 +32,9 @@ const summaryFilters = ['ALL', 'PLANNING', 'ACTIVE', 'COMPLETED', 'FROZEN', 'ARC
 export const ProjectList: React.FC = () => {
   const { currentUser, canCreateProject, notificationTarget, setNotificationTarget } = useAuthStore();
   const { filters } = useFilterStore();
-  const { projects, isLoading, error, refetch } = useGetProjects(filters);
+  const isEmployee = currentUser.role === 'EMPLOYEE';
+  const personalList = isEmployee || currentUser.role === 'MANAGER';
+  const { projects, isLoading, error, refetch } = useGetProjects(isEmployee ? undefined : filters);
   const { createProject } = useCreateProject();
 
   const [activeSection, setActiveSection] = useState<'list' | 'create'>('list');
@@ -43,18 +45,18 @@ export const ProjectList: React.FC = () => {
     if (project) setSelectedProject(project);
     setNotificationTarget(null);
   }, [notificationTarget, projects, isLoading, setNotificationTarget]);
-  const [managerSearch, setManagerSearch] = useState('');
-  const [managerStatus, setManagerStatus] = useState<'ALL' | ProjectStatus>('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>('ALL');
   const [sortBy, setSortBy] = useState<'NEWEST' | 'NAME' | 'DEADLINE' | 'PROGRESS'>('NEWEST');
   const isManager = currentUser.role === 'MANAGER';
-  const [pendingOnly, setPendingOnly] = useState(() => useFilterStore.getState().pendingProjects);
+  const [pendingOnly, setPendingOnly] = useState(() => !isEmployee && useFilterStore.getState().pendingProjects);
   useEffect(() => { useFilterStore.getState().setPendingProjects(false); }, []);
   const managedProjects = pendingOnly ? projects.filter(project => project.completionStatus === 'PENDING') : projects;
   const displayedProjects = managedProjects.filter((project) =>
-      `${project.name} ${project.description || ''}`.toLowerCase().includes(managerSearch.toLowerCase())
-      && (managerStatus === 'ALL' || project.status === managerStatus))
+      `${project.name} ${project.description || ''}`.toLowerCase().includes(searchTerm.toLowerCase())
+      && (statusFilter === 'ALL' || project.status === statusFilter))
     .sort((a, b) => {
-      if (managerStatus === 'ALL') {
+      if (statusFilter === 'ALL') {
         const priority = Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE');
         if (priority) return priority;
       }
@@ -134,13 +136,13 @@ export const ProjectList: React.FC = () => {
       {sectionTabs}
       <section className="shrink-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-sm font-bold text-slate-800">{isManager ? 'Dự án của tôi' : 'Danh sách dự án'}</h2></div>
+          <div><h2 className="text-sm font-bold text-slate-800">{personalList ? 'Dự án của tôi' : 'Danh sách dự án'}</h2></div>
           {canCreateProject() && <button type="button" onClick={handleOpenCreate} className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"><Plus className="h-4 w-4" />Tạo dự án</button>}
         </div>
         {pendingOnly && <button className="mt-3 rounded-lg bg-indigo-50 p-2 text-xs text-indigo-700" onClick={() => setPendingOnly(false)}>Chờ duyệt hoàn thành · Bỏ lọc ×</button>}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           {summaryFilters.map(status => {
-            const selected = managerStatus === status;
+            const selected = statusFilter === status;
             const total = status === 'ALL';
             const count = total ? managedProjects.length : managedProjects.filter(project => project.status === status).length;
             return (
@@ -148,7 +150,7 @@ export const ProjectList: React.FC = () => {
                 key={status}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setManagerStatus(status)}
+                onClick={() => setStatusFilter(status)}
                 className={`rounded-2xl p-3 text-left transition hover:shadow-md focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${total ? 'bg-slate-50 text-slate-700' : projectStatusStyles[status]} ${selected ? 'ring-2 ring-blue-600 shadow-sm' : 'hover:ring-1 hover:ring-blue-300'}`}
               >
                 <span className="block text-xl font-bold">{count}</span>
@@ -161,10 +163,10 @@ export const ProjectList: React.FC = () => {
 
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <h3 className="text-sm font-bold text-slate-800">{isManager ? `Dự án tham gia (${displayedProjects.length})` : `Các dự án (${displayedProjects.length})`}</h3>
+          <h3 className="text-sm font-bold text-slate-800">{personalList ? `Dự án tham gia (${displayedProjects.length})` : `Các dự án (${displayedProjects.length})`}</h3>
           <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row">
-            <label className="relative block sm:w-64"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={managerSearch} onChange={(event) => setManagerSearch(event.target.value)} placeholder="Tìm tên hoặc mô tả dự án..." className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" /></label>
-            <select aria-label="Lọc dự án theo trạng thái" value={managerStatus} onChange={(event) => setManagerStatus(event.target.value as 'ALL' | ProjectStatus)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 outline-none focus:border-blue-400">
+            <label className="relative block sm:w-64"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Tìm tên hoặc mô tả dự án..." className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" /></label>
+            <select aria-label="Lọc dự án theo trạng thái" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'ALL' | ProjectStatus)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 outline-none focus:border-blue-400">
               <option value="ALL">Tất cả trạng thái</option>
               {Object.entries(projectStatusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
             </select>
@@ -175,7 +177,7 @@ export const ProjectList: React.FC = () => {
           managedProjects.length ? (
             <EmptyState title="Không tìm thấy dự án phù hợp" description="Thử từ khóa khác hoặc chọn Tổng số dự án để bỏ lọc trạng thái." />
           ) : (
-            <EmptyState title={isManager ? 'Bạn chưa có dự án' : 'Chưa có dự án'} description={isManager ? 'Dự án bạn chủ trì hoặc tham gia sẽ xuất hiện tại đây.' : 'Tạo dự án mới để bắt đầu theo dõi tiến độ.'} actionText={canCreateProject() ? 'Tạo dự án' : undefined} onAction={canCreateProject() ? handleOpenCreate : undefined} />
+            <EmptyState title={personalList ? 'Bạn chưa có dự án' : 'Chưa có dự án'} description={isEmployee ? 'Các dự án bạn tham gia sẽ xuất hiện tại đây.' : isManager ? 'Dự án bạn chủ trì hoặc tham gia sẽ xuất hiện tại đây.' : 'Tạo dự án mới để bắt đầu theo dõi tiến độ.'} actionText={canCreateProject() ? 'Tạo dự án' : undefined} onAction={canCreateProject() ? handleOpenCreate : undefined} />
           )
         ) : (
           <div className="bounded-list-region">

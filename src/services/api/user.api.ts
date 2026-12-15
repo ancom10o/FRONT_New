@@ -50,7 +50,17 @@ const mapUser = (user: BackendUser): User => {
   };
 };
 
+export interface ProfileProject {
+  projectId: number;
+  projectName: string;
+  projectStatus?: string;
+  projectRole: string;
+  participating: boolean;
+}
+
 export const userApi = {
+  getProjectHistory: async (id: number | string): Promise<ProfileProject[]> =>
+    unwrapResponse((await apiClient.get<ApiResponse<ProfileProject[]>>(`/users/${id}/project-history`)).data),
   getUsers: async (): Promise<User[]> => {
     const response = await apiClient.get<ApiResponse<{ content?: BackendUser[] } | BackendUser[]>>('/users', {
       params: { page: 0, size: 1000, sort: 'id,desc' },
@@ -62,14 +72,16 @@ export const userApi = {
     const response = await apiClient.post<ApiResponse<BackendUser>>('/users', payload);
     return mapUser(unwrapResponse(response.data));
   },
-  updateUser: async (id: number | string, payload: Partial<{ capacityUnits: number; fullName: string; email: string; departmentId: number; systemRole: string; status: string }>): Promise<User> => {
+  updateUser: async (id: number | string, payload: Partial<{ capacityUnits: number; fullName: string; email: string; departmentId: number | null; confirmedFrozenProjectIds: number[]; systemRole: string; status: string }>): Promise<User> => {
     const current = await userApi.getUsers();
     const user = current.find((item) => String(item.id) === String(id));
     if (!user) throw new Error('Không tìm thấy nhân sự để cập nhật phân quyền.');
     const response = await apiClient.put<ApiResponse<BackendUser>>(`/users/${id}`, {
       fullName: payload.fullName ?? user.full_name ?? user.name,
       email: payload.email ?? user.email,
-      departmentId: payload.departmentId ?? (Number(user.departmentId || user.department_id) || undefined),
+      departmentId: payload.departmentId ?? undefined,
+      clearDepartment: payload.departmentId === null,
+      confirmedFrozenProjectIds: payload.confirmedFrozenProjectIds,
       capacityUnits: payload.capacityUnits,
       systemRole: payload.systemRole,
       status: payload.status ?? user.status,

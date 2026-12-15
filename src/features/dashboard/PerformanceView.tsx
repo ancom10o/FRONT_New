@@ -45,10 +45,22 @@ export function InsightPreview({area}:{area:Area}) {
     return ()=>{active=false;};
   },[currentUser.id,currentUser.role,area]);
   if (!scope) return null;
-  return <button onClick={()=>setActiveTab(area==='PROJECTS'?'project-report':'people-report')} className="flex w-full items-center gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-left text-xs text-indigo-900 hover:border-indigo-400">
+  return <OverviewPreview
+    onOpen={() => setActiveTab(area === 'PROJECTS' ? 'project-report' : 'people-report')}
+    title={<>{area === 'PROJECTS' ? 'Tiến độ dự án' : 'Hiệu suất nhân sự'} · {label(scope)} {last && ' · ' + dates(last)}</>}
+    summary={last?.summary || (area === 'PROJECTS' ? 'Xem tiến độ và phân tích rủi ro bằng AI' : 'Xem tiến độ và phân công công việc')}
+  />;
+}
+
+export function OverviewPreview({ title, summary, onOpen }: {
+  title: import('react').ReactNode;
+  summary: string;
+  onOpen: () => void;
+}) {
+  return <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-left text-xs text-indigo-900 hover:border-indigo-400">
     <Sparkles className="shrink-0" size={20}/>
-    <span className="min-w-0 flex-1"><b>{area==='PROJECTS'?'Tiến độ dự án':'Hiệu suất nhân sự'} · {label(scope)} {last && ' · '+dates(last)}</b>
-      <span className="mt-1 block line-clamp-2">{last?.summary || (area==='PROJECTS'?'Xem tiến độ và phân tích rủi ro bằng AI':'Xem tiến độ và phân công công việc')}</span>
+    <span className="min-w-0 flex-1"><b>{title}</b>
+      <span className="mt-1 block line-clamp-2">{summary}</span>
     </span><ArrowRight size={17}/>
   </button>;
 }

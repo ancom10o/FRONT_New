@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/common/ConfirmDialog';
 import { rowAction } from '../../components/common/rowAction';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { StaffProfileDialog } from '../members/StaffProfileDialog';
@@ -14,8 +15,9 @@ type DepartmentForm = { name: string; description: string };
 const emptyForm: DepartmentForm = { name: '', description: '' };
 
 export const DepartmentManagement: React.FC = () => {
-  const { isAdmin, currentUser } = useAuthStore();
-  const canManageDepartments = isAdmin() || currentUser.role === 'HR';
+  const { isAdmin, departmentAccess } = useAuthStore();
+  const canManageDepartments = isAdmin() || !!departmentAccess?.hrHead;
+  const [candidate, setCandidate] = useState('');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState('');
@@ -109,27 +111,40 @@ export const DepartmentManagement: React.FC = () => {
   const memberCount = (departmentId: number | string) =>
     users.filter((user) => user.status === 'ACTIVE' && String(user.departmentId ?? user.department_id) === String(departmentId)).length;
 
-  // Trưởng phòng được xác định tự động từ tài khoản MANAGER đang hoạt động
-  // thuộc chính phòng ban đó, thay vì phụ thuộc vào một managerId được gán tay.
-  const departmentManagers = (departmentId: number | string) => users.filter((user) =>
-    user.status === 'ACTIVE'
-    && String(user.departmentId ?? user.department_id) === String(departmentId)
-    && String(user.system_role || user.role).toUpperCase() === 'MANAGER'
-  );
-
-  const managerNames = (departmentId: number | string) => {
-    const managers = departmentManagers(departmentId);
-    return managers.length
-      ? managers.map((user) => user.full_name || user.name).filter(Boolean).join(', ')
-      : '—';
-  };
+  useEffect(() => { setCandidate(''); }, [selectedDepartment?.id]);
 
   const selectedUsers = selectedDepartment
     ? users.filter((user) => user.status === 'ACTIVE' && String(user.departmentId ?? user.department_id) === String(selectedDepartment.id))
     : [];
 
   if (selectedDepartment) {
-    const selectedManagers = departmentManagers(selectedDepartment.id);
+    const department = selectedDepartment;
+    const isHr = String(department.id) === String(departmentAccess?.hrDepartmentId);
+    const canAppoint = departmentAccess && (isAdmin() || (!isHr && departmentAccess.hrHead));
+    const candidates = selectedUsers.filter(user => user.role === (isHr ? 'HR' : 'MANAGER')
+      && !departments.some(d => String(d.manager_id) === String(user.id)));
+    const next = candidates.find(user => String(user.id) === candidate);
+    const changeHead = async (person?: User) => {
+      const action = person ? (department.manager_id ? 'Thay thế' : 'Bổ nhiệm') : 'Miễn nhiệm';
+      if (!await confirmAction({
+        title: action + ' trưởng phòng?', subject: department.name, tone: 'amber',
+        changes: [['Trưởng phòng', department.managerName || 'Chưa bổ nhiệm', person?.name || 'Chưa bổ nhiệm']],
+        message: isHr ? 'Quyền quản trị nhân sự sẽ chuyển theo chức vụ.' : 'Vai trò hệ thống của các tài khoản vẫn giữ nguyên.',
+        action,
+      })) return;
+      setIsSaving(true);
+      setError('');
+      try {
+        const saved = await departmentApi.changeHead(department.id, person ? String(person.id) : null);
+        setDepartments(list => list.map(d => d.id === saved.id ? saved : d));
+        setSelectedDepartment(current => current?.id === saved.id ? saved : current);
+        setCandidate('');
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Không thể thay đổi trưởng phòng.');
+      } finally {
+        setIsSaving(false);
+      }
+    };
 
     return (
       <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
@@ -142,9 +157,9 @@ export const DepartmentManagement: React.FC = () => {
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><Building2 className="h-7 w-7" /></div>
               <div><h2 className="text-xl font-bold text-slate-800">{selectedDepartment.name}</h2><p className="mt-1 text-xs text-slate-400">{selectedDepartment.description || 'Chưa có mô tả'}</p></div>
             </div>
-            <div className="flex gap-2">
-              <div className="rounded-2xl bg-blue-50 px-4 py-3"><div className="text-[10px] text-blue-500">Nhân sự đang hoạt động</div><div className="mt-1 text-xl font-bold text-blue-700">{selectedUsers.length}</div></div>
-              <div className="rounded-2xl bg-slate-50 px-4 py-3"><div className="text-[10px] text-slate-400">Trưởng phòng</div><div className="mt-1 text-sm font-bold text-slate-700">{managerNames(selectedDepartment.id)}</div></div>
+            <div className="rounded-2xl bg-blue-50 px-4 py-3">
+              <div className="text-[10px] text-blue-500">Nhân sự đang hoạt động</div>
+              <div className="mt-1 text-xl font-bold text-blue-700">{selectedUsers.length}</div>
             </div>
           </div>
         </div>
@@ -154,8 +169,30 @@ export const DepartmentManagement: React.FC = () => {
         <section className="shrink-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
           <div>
             <h3 className="text-sm font-bold text-slate-800">Trưởng phòng</h3>
-            <p className="mt-1 text-xs text-slate-400">Người quản lý đang phụ trách phòng ban.</p>
-            <p className="mt-3 text-sm font-semibold text-slate-700">{selectedManagers.length ? managerNames(selectedDepartment.id) : 'Chưa có tài khoản MANAGER trong phòng ban.'}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+              <div role="status" className="mr-auto flex flex-wrap items-center gap-2">
+                {department.manager_id ? <>
+                  <span className="text-sm font-semibold text-slate-800">{department.managerName}</span>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">Đã bổ nhiệm</span>
+                </> : <span className="text-slate-500">Chưa bổ nhiệm{canAppoint && !candidates.length && ' · Chưa có ứng viên phù hợp'}</span>}
+              </div>
+              {canAppoint && <>
+                {candidates.length > 0 && <>
+                  <select aria-label="Chọn trưởng phòng" value={candidate} disabled={isSaving}
+                    onChange={event => setCandidate(event.target.value)}
+                    className="min-w-56 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                    <option value="">Chọn người phụ trách</option>
+                    {candidates.map(user => <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
+                  </select>
+                  <button disabled={!next || isSaving} onClick={() => changeHead(next)}
+                    className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+                    {department.manager_id ? 'Thay thế' : 'Bổ nhiệm'}
+                  </button>
+                </>}
+                {department.manager_id && <button disabled={isSaving} onClick={() => changeHead()}
+                  className="rounded-xl border border-red-200 px-4 py-2 font-semibold text-red-600">Miễn nhiệm</button>}
+              </>}
+            </div>
           </div>
         </section>
 
@@ -228,7 +265,7 @@ export const DepartmentManagement: React.FC = () => {
                   return (
                     <tr key={department.id} {...rowAction(`Mở phòng ban ${department.name}`, () => openDepartment(department))} className="cursor-pointer focus-visible:outline-blue-500 transition hover:bg-slate-50/70">
                       <td className="px-5 py-3.5"><div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Building2 className="h-4 w-4" /></span><span><span className="block font-semibold text-slate-800">{department.name}</span><span className="mt-0.5 block max-w-xs truncate text-[10px] text-slate-400">{department.description || 'Chưa có mô tả'}</span></span></div></td>
-                      <td className="px-4 py-3.5 text-slate-600">{managerNames(department.id)}</td>
+                      <td className="px-4 py-3.5 text-slate-600">{department.managerName || 'Chưa bổ nhiệm'}</td>
                       <td className="px-4 py-3.5 text-center font-semibold text-slate-700">{count}</td>
                       <td className="px-4 py-3.5"><span className={`rounded-full px-2 py-1 text-[10px] font-medium ${count ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{count ? 'Có nhân sự' : 'Chưa có nhân sự'}</span></td>
                       {canManageDepartments && (

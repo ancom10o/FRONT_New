@@ -14,7 +14,17 @@ const guestUser: User = {
   status: 'ACTIVE',
 };
 
+interface MemberFilters {
+  department?: string;
+  role?: Role;
+  status?: 'ACTIVE' | 'INACTIVE';
+  userId?: string;
+}
+
 interface AuthState {
+  departmentAccess?: import('../services/api/department.api').DepartmentAccess;
+  memberFilters?: MemberFilters;
+  openMembers: (filters?: MemberFilters) => void;
   currentUser: User;
   adminArea: AdminArea;
   activeTab: string;
@@ -42,7 +52,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   activeTab: 'project-overview',
   notificationTarget: null,
 
-  setCurrentUser: (user: User) => set({ currentUser: user, adminArea: 'PROJECTS', activeTab: getDefaultTab(user.role) }),
+  setCurrentUser: (user: User) => set({ notificationTarget: null, departmentAccess: undefined, memberFilters: undefined, currentUser: user, adminArea: 'PROJECTS', activeTab: getDefaultTab(user.role) }),
 
   setRole: (role: Role) => {
     const user = get().currentUser;
@@ -53,7 +63,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ adminArea: area, activeTab: getDefaultTab('ADMIN', area) });
   },
 
-  setActiveTab: (tab: string) => set({ activeTab: tab }),
+  setActiveTab: (tab: string) => set({ activeTab: tab, memberFilters: undefined }),
+  openMembers: (filters = {}) => set({ activeTab: 'members', memberFilters: filters, notificationTarget: null }),
   setNotificationTarget: (target) => set({ notificationTarget: target }),
 
   // Role-based security checks

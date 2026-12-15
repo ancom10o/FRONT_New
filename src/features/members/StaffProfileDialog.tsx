@@ -7,14 +7,14 @@ import { fieldLabel as formatJsonKey, renderValue as formatProfileValue } from '
 import { displayLabel, formatDate } from '../../components/common/displayLabel';
 import React, { useEffect, useRef, useState } from 'react';
 import { BriefcaseBusiness } from 'lucide-react';
-import { projectApi } from '../../services/api/project.api';
-import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
+import { userApi, type ProfileProject } from '../../services/api/user.api';
+import { projectMemberApi } from '../../services/api/project-member.api';
 import { employeeProfileApi, EmployeeProfile, CvExtraction } from '../../services/api/employee-profile.api';
 import { Department, User } from '../../types';
 import { useAuthStore } from '../../store/auth.store';
 import { useFilterStore } from '../../store/filter.store';
 
-type EmployeeProject = ProjectMember & { projectName: string };
+type EmployeeProject = ProfileProject;
 const noteLabels: Record<string, string> = {
   additionalInfo: 'Thông tin khác', careerObjective: 'Mục tiêu nghề nghiệp',
   professionalSummary: 'Tóm tắt nghề nghiệp', workExperience: 'Kinh nghiệm làm việc',
@@ -51,8 +51,8 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
   const [projectFilter, setProjectFilter] = useState<'all' | 'active' | 'past'>('all');
   const groups = {
     all: employeeProjects,
-    active: employeeProjects.filter(p => p.projectStatus === 'ACTIVE' || p.projectStatus === 'IN_PROGRESS'),
-    past: employeeProjects.filter(p => p.projectStatus === 'FROZEN' || isFinishedProject(p.projectStatus)),
+    active: employeeProjects.filter(p => p.participating),
+    past: employeeProjects.filter(p => !p.participating),
   };
   const visibleProjects = groups[projectFilter];
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -69,7 +69,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
   const profileDialogRef = useDialog(true, onClose);
 
   useEffect(() => {
-    if (detailTab !== 'projects' || currentUser.role === 'HR') return;
+    if (detailTab !== 'projects') return;
     let active = true;
     setProjectFilter('all');
     setEmployeeProjects([]);
@@ -78,16 +78,12 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
     const loadProjects = async () => {
         if (currentUser.role === 'MANAGER') {
           const memberships = await projectMemberApi.getDepartmentMemberships();
-          if (active) setEmployeeProjects(memberships.filter((member) => String(member.userId) === String(selectedUser.id)));
+          if (active) setEmployeeProjects(memberships.filter((member) => String(member.userId) === String(selectedUser.id))
+            .map(member => ({ ...member, participating: !isFinishedProject(member.projectStatus) && member.projectStatus !== 'CANCELLED' })));
           return;
         }
-        const projects = await projectApi.getProjects();
-        const memberships = await Promise.all(projects.map((project) => projectMemberApi.getMembers(project.id)));
-        if (active) {
-          setEmployeeProjects(memberships.flatMap((projectMembers, index) => projectMembers
-            .filter((member) => String(member.userId) === String(selectedUser.id))
-            .map((member) => ({ ...member, projectName: projects[index].name, projectStatus: projects[index].status }))));
-        }
+        const history = await userApi.getProjectHistory(selectedUser.id);
+        if (active) setEmployeeProjects(history);
     };
     void loadProjects()
       .catch((error) => {
@@ -185,7 +181,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
         <div role="tablist" aria-label="Thông tin nhân sự" className="mt-4 flex flex-wrap gap-2 border-b border-slate-100 pb-3">
           {[
             ['profile', 'Thông tin chung'],
-            ...(currentUser.role === 'HR' ? [] : [['projects', 'Dự án tham gia']]),
+            ['projects', 'Dự án tham gia'],
           ].map(([tab, label]) => (
             <button key={tab} type="button" role="tab" aria-selected={detailTab === tab} onClick={() => setDetailTab(tab as typeof detailTab)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${detailTab === tab ? 'bg-blue-600 text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>{label}</button>
           ))}
@@ -221,7 +217,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
                 <UserAvatar id={selectedUser.id} name={selectedUser.full_name || selectedUser.name} src={selectedEmployeeProfile?.profile?.avatarUrl} className="h-14 w-14 bg-white text-2xl text-blue-700 shadow-sm"/>
                 <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{department?.name || 'Chưa phân phòng ban'} · {displayLabel(selectedUser.system_role || selectedUser.role)}</p></div>
               </div>
-              <div className="mb-4 flex flex-wrap items-center justify-end gap-2"><div className="flex gap-2">{canReviewProfiles && <><input ref={cvInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(event) => void importCvToDraft(event.target.files?.[0])} /><button type="button" disabled={cvBusy} onClick={() => cvInputRef.current?.click()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-700 disabled:opacity-50">{cvBusy ? 'Đang số hóa CV…' : 'Số hóa từ CV'}</button></>}{currentUser.role !== 'MANAGER' && <button type="button" onClick={() => setIsProfileEditing((value) => !value)} className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-semibold text-white">{isProfileEditing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}</button>}</div></div>
+              <div className="mb-4 flex flex-wrap items-center justify-end gap-2"><div className="flex gap-2">{canReviewProfiles && <><input ref={cvInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(event) => void importCvToDraft(event.target.files?.[0])} /><button type="button" disabled={cvBusy} onClick={() => cvInputRef.current?.click()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-700 disabled:opacity-50">{cvBusy ? 'Đang số hóa CV…' : 'Số hóa từ CV'}</button></>}{currentUser.role === 'ADMIN' && <button type="button" onClick={() => setIsProfileEditing((value) => !value)} className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-semibold text-white">{isProfileEditing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}</button>}</div></div>
               {canReviewProfiles && <p className="-mt-2 mb-3 text-[10px] text-slate-400">Tối đa 20 lượt số hóa mỗi ngày; lượt bắt đầu xử lý vẫn được tính nếu Gemini quá tải hoặc hết thời gian chờ.</p>}
               {cvError && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{cvError}</p>}
               {isProfileEditing && cvIdentity && <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"><p className="font-semibold">Dữ liệu từ CV đang ở dạng bản nháp. Kiểm tra các trường bên dưới rồi bấm “Lưu hồ sơ”.</p><p className="mt-1">Tên trên CV: {cvIdentity.extractedName || 'Không nhận diện được'} · Email trên CV: {cvIdentity.extractedEmail || 'Không nhận diện được'}</p><p className="mt-1">Tài khoản đang cập nhật: {selectedUser.full_name || selectedUser.name} · {selectedUser.email}. Tên và email đăng nhập không bị thay đổi.</p></div>}
@@ -274,7 +270,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
               <div className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-100">
                 {visibleProjects.map((membership) => (
                   <div key={membership.projectId} className="flex flex-wrap items-center gap-3 p-4">
-                    <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-800">{membership.projectName}</div><div className="mt-1 text-[11px] text-slate-500">Vai trò dự án: {displayLabel(membership.projectRole)}</div></div>
+                    <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-800">{membership.projectName} · {membership.participating ? 'Đang tham gia' : 'Đã tham gia'}</div><div className="mt-1 text-[11px] text-slate-500">Vai trò dự án: {displayLabel(membership.projectRole)}</div></div>
                     {membership.projectStatus === 'FROZEN' && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">Đã tạm dừng</span>}
                     {currentUser.role !== 'MANAGER' && <button type="button" onClick={() => { setFilter('projectId', String(membership.projectId)); setAdminArea('PROJECTS'); setActiveTab('projects'); onClose(); }} className="rounded-xl border border-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Mở dự án</button>}
                   </div>

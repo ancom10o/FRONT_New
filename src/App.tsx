@@ -1,3 +1,4 @@
+import { departmentApi } from './services/api/department.api';
 import { PerformanceView } from './features/dashboard/PerformanceView';
 import { AvatarProvider } from './components/common/UserAvatar';
 import { RenderErrorBoundary } from './components/common/RenderErrorBoundary';
@@ -10,7 +11,6 @@ import { PMOverview } from './features/dashboard/PMOverview';
 import { EmployeeOverview } from './features/dashboard/EmployeeOverview';
 import { TaskList } from './features/tasks/TaskList';
 import { ProjectList } from './features/projects/ProjectList';
-import { EmployeeProjects } from './features/projects/EmployeeProjects';
 import { MembersWorkload } from './features/members/MembersWorkload';
 import { AlertsView } from './features/alerts/AlertsView';
 import { CalendarView } from './features/calendar/CalendarView';
@@ -24,6 +24,9 @@ import { Role, User } from './types';
 
 const Screen: React.FC = () => {
   const { activeTab, currentUser } = useAuthStore();
+  if (currentUser.role === 'EMPLOYEE' && !['employee-projects', 'tasks', 'calendar', 'messages'].includes(activeTab)) {
+    return <EmployeeOverview />;
+  }
   if (activeTab === 'people-report' && currentUser.role !== 'EMPLOYEE') return <PerformanceView key="people" area="PEOPLE" />;
   if (activeTab === 'project-report' && ['ADMIN','MANAGER'].includes(currentUser.role)) return <PerformanceView key="projects" area="PROJECTS" />;
   if (activeTab === 'messages') return <ComingSoonMessages />;
@@ -33,8 +36,9 @@ const Screen: React.FC = () => {
   if (activeTab === 'employee-overview') return <EmployeeOverview />;
   if (activeTab === 'project-overview' && currentUser.role === 'ADMIN') return <PMOverview />;
   if (activeTab === 'people-overview') return <HROverview />;
-  if (activeTab === 'projects') return <ProjectList />;
-  if (activeTab === 'employee-projects') return <EmployeeProjects />;
+  if (activeTab === 'projects' || activeTab === 'employee-projects') {
+    return <ProjectList key={currentUser.id} />;
+  }
   if (activeTab === 'tasks') return <TaskList />;
   if (activeTab === 'members') return <MembersWorkload />;
   if (activeTab === 'manager-team') return <MembersWorkload />;
@@ -54,6 +58,44 @@ export const App: React.FC = () => {
   const [restoring, setRestoring] = useState(() => Boolean(localStorage.getItem('accessToken')));
   const [restoreError, setRestoreError] = useState('');
   const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const role = useAuthStore(s => s.currentUser.role);
+  useEffect(() => {
+    if (!loggedIn || !userId) return;
+    let active = true;
+    let checking = false;
+    const refresh = async () => {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const current = await authApi.getCurrentUser();
+        const user = useAuthStore.getState().currentUser;
+        if (!active || String(current.userId) !== String(user.id)) return;
+        const dept = current.departmentId ?? 0;
+        if (user.role !== current.systemRole || String(user.departmentId ?? user.department_id ?? 0) !== String(dept)) {
+          setCurrentUser({ ...user, role: current.systemRole as Role, system_role: current.systemRole as Role,
+            departmentId: dept, department_id: dept, departmentName: undefined, department_name: undefined });
+          if (user.role !== current.systemRole) return;
+        }
+        if (!['ADMIN', 'HR'].includes(current.systemRole)) return;
+        const departmentAccess = await departmentApi.getAccess();
+        if (active) useAuthStore.setState({ departmentAccess });
+      } catch {
+        if (active) useAuthStore.setState({ departmentAccess: undefined });
+      } finally {
+        checking = false;
+      }
+    };
+    void refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    const timer = window.setInterval(refresh, 10000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      window.clearInterval(timer);
+    };
+  }, [loggedIn, userId, role, setCurrentUser]);
   const [sessionExpired, setSessionExpired] = useState(false);
   useEffect(() => {
     const expire = () => { setLoggedIn(false); setSessionExpired(true); };
@@ -98,7 +140,7 @@ export const App: React.FC = () => {
         <div className="shrink-0"><Header onLogout={logout} menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(value => !value)} /></div>
         <main id="main-content" className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden px-4 py-3 sm:px-7 ${activeTab === 'messages' || isPortfolioGantt ? 'max-w-none' : 'max-w-[1680px]'}`}>
           <div data-screen={activeTab} className={`min-h-0 flex-1 ${isViewportContent ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
-            <RenderErrorBoundary key={activeTab}><Screen /></RenderErrorBoundary>
+            <RenderErrorBoundary key={role + activeTab}><Screen /></RenderErrorBoundary>
           </div>
         </main>
       </div>

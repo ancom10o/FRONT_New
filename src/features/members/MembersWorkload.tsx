@@ -70,10 +70,10 @@ const persistEmployeeProfile = async (userId: number | string, form: typeof empt
 };
 
 export const MembersWorkload: React.FC = () => {
-  const { canManageStaff, isAdmin, currentUser, notificationTarget, setNotificationTarget } = useAuthStore();
+  const { memberFilters, departmentAccess, canManageStaff, isAdmin, currentUser, notificationTarget, setNotificationTarget } = useAuthStore();
   const canReviewProfiles = isAdmin() || currentUser.role === 'HR';
   const canManageAccounts = canManageStaff() && currentUser.role !== 'MANAGER';
-  const canManagePermissions = isAdmin() || currentUser.role === 'HR';
+  const canManagePermissions = isAdmin() || (currentUser.role === 'HR' && !!departmentAccess?.hrHead);
   const [activeSection, setActiveSection] = useState<'staff' | 'create' | 'performance' | 'permissions' | 'approvals'>('staff');
   useEffect(() => {
     if (!notificationTarget?.profileRequestId) return;
@@ -87,12 +87,39 @@ export const MembersWorkload: React.FC = () => {
     : departments;
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [departmentFilter, setDepartmentFilter] = useState('ALL');
-  const [roleFilter, setRoleFilter] = useState('ALL');
-  const [workStatusFilter, setWorkStatusFilter] = useState('ACTIVE');
+  const [departmentFilter, setDepartmentFilter] = useState(memberFilters?.department ?? 'ALL');
+  const [roleFilter, setRoleFilter] = useState<string>(memberFilters?.role ?? 'ALL');
+  const [workStatusFilter, setWorkStatusFilter] = useState<string>(memberFilters?.status ?? 'ACTIVE');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const editingHead = !!editingUser && departments.some(d => String(d.manager_id) === String(editingUser.id));
+  const hrId = String(departmentAccess?.hrDepartmentId);
+  const inHr = form.departmentId === hrId;
+  const leavingHr = editingUser?.role === 'HR' && !inHr;
+  const [pausedProjects, setPausedProjects] = useState<{ projectId: number; projectName: string }[]>([]);
+  const [transferBlock, setTransferBlock] = useState('');
+  useEffect(() => {
+    if (!editingUser || !isFormOpen || !canManagePermissions) return;
+    let live = true;
+    setPausedProjects([]);
+    setTransferBlock('Đang kiểm tra dự án…');
+    userApi.getProjectHistory(editingUser.id).then(history => {
+      if (!live) return;
+      setPausedProjects(history.filter(item => item.participating && item.projectStatus === 'FROZEN'));
+      const project = history.find(item => item.participating && item.projectStatus !== 'FROZEN');
+      if (live) setTransferBlock(project ? `Chưa thể chuyển phòng vì còn tham gia dự án “${project.projectName}”.` : '');
+    }).catch(() => { if (live) setTransferBlock('Chưa kiểm tra được dự án. Mở lại hồ sơ để thử lại.'); });
+    return () => { live = false; };
+  }, [editingUser, isFormOpen, canManagePermissions]);
+
+  const changeDepartment = (departmentId: string) => {
+    const original = String(editingUser?.departmentId || editingUser?.department_id || '');
+    const base = editingUser?.role ?? (form.systemRole === 'HR' ? 'EMPLOYEE' : form.systemRole);
+    const systemRole = editingUser && departmentId === original ? base
+      : departmentId === hrId ? 'HR' : base === 'HR' ? 'EMPLOYEE' : base;
+    setForm({ ...form, departmentId, systemRole });
+  };
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [staffError, setStaffError] = useState('');
   const [performance, setPerformance] = useState<Record<string, EmployeePerformance>>({});
@@ -201,21 +228,26 @@ export const MembersWorkload: React.FC = () => {
         const department = String(editingUser.departmentId || editingUser.department_id || '');
         const departmentName = (id: string) => departments.find(d => String(d.id) === id)?.name || 'Chưa phân phòng ban';
         if (role !== form.systemRole) changes.push(['Vai trò', displayLabel(role), displayLabel(form.systemRole)]);
-        if (form.departmentId && department !== form.departmentId) changes.push(['Phòng ban', departmentName(department), departmentName(form.departmentId)]);
+        if (department !== form.departmentId) changes.push(['Phòng ban', departmentName(department), departmentName(form.departmentId)]);
         const statusChanged = (editingUser.status || 'ACTIVE') !== form.status;
         if (statusChanged) changes.push(['Tài khoản', displayLabel(editingUser.status), displayLabel(form.status)]);
         if (!changes.length) return setIsFormOpen(false);
+        const moving = department !== form.departmentId;
+        if (moving && transferBlock) throw new Error(transferBlock);
+        const needsConfirmation = moving && pausedProjects.length > 0;
+        const pausedMessage = `Nhân viên này đang tham gia ${pausedProjects.length} dự án tạm dừng (${pausedProjects.map(p => p.projectName).join(', ')}). Bạn có xác nhận ${form.departmentId ? 'chuyển phòng ban' : 'bỏ phân công phòng ban'} không? Tư cách thành viên dự án sẽ được giữ nguyên.`;
         if (!await confirmAction({
-          title: capacityChanged ? 'Cập nhật giới hạn tải?' : 'Cập nhật tài khoản?', subject: editingUser.full_name || editingUser.name, changes,
+          title: needsConfirmation ? 'Xác nhận thay đổi phòng ban' : capacityChanged ? 'Cập nhật giới hạn tải?' : 'Cập nhật tài khoản?', subject: editingUser.full_name || editingUser.name, changes,
           tone: statusChanged ? (form.status === 'ACTIVE' ? 'green' : 'red') : 'amber',
-          message: statusChanged && form.status !== 'ACTIVE' ? 'Nhân viên sẽ không thể đăng nhập.' : role !== form.systemRole ? 'Quyền truy cập của tài khoản sẽ thay đổi.' : capacityChanged ? 'Giới hạn mới áp dụng khi tính mức tải và cảnh báo giao việc. Các công việc đã giao được giữ nguyên.' : undefined,
-          action: 'Lưu thay đổi',
+          message: needsConfirmation ? pausedMessage : statusChanged && form.status !== 'ACTIVE' ? 'Nhân viên sẽ không thể đăng nhập.' : role !== form.systemRole ? 'Quyền truy cập của tài khoản sẽ thay đổi.' : capacityChanged ? 'Giới hạn mới áp dụng khi tính mức tải và cảnh báo giao việc. Các công việc đã giao được giữ nguyên.' : undefined,
+          action: needsConfirmation ? 'Xác nhận' : 'Lưu thay đổi',
         })) return;
         const saved = await userApi.updateUser(editingUser.id, {
           capacityUnits: capacityChanged ? capacity : undefined,
           fullName: form.fullName,
           email: form.email,
-          departmentId: form.departmentId ? Number(form.departmentId) : undefined,
+          confirmedFrozenProjectIds: needsConfirmation ? pausedProjects.map(p => p.projectId) : undefined,
+          departmentId: department === form.departmentId ? undefined : form.departmentId ? Number(form.departmentId) : null,
           systemRole: form.systemRole,
           status: form.status,
         });
@@ -244,9 +276,20 @@ export const MembersWorkload: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!memberFilters?.userId || !users.length) return;
+    const target = users.find(user => String(user.id) === memberFilters.userId);
+    if (target) setSelectedUser(target);
+    useAuthStore.setState({ memberFilters: undefined });
+  }, [memberFilters, users]);
+
   const nameQuery = search.trim();
   const visibleUsers = useMemo(() => searchByName(users, nameQuery).filter(user => {
-    const matchesDepartment = departmentFilter === 'ALL' || String(user.departmentId ?? user.department_id) === departmentFilter;
+    const departmentId = user.departmentId ?? user.department_id;
+    const matchesDepartment = departmentFilter === 'ALL'
+      || (departmentFilter === 'ASSIGNED' && !!Number(departmentId))
+      || (departmentFilter === 'UNASSIGNED' && !Number(departmentId))
+      || String(departmentId) === departmentFilter;
     const matchesRole = roleFilter === 'ALL' || (user.system_role || user.role) === roleFilter;
     const matchesWorkStatus = workStatusFilter === 'ALL' || user.status === workStatusFilter;
     return matchesDepartment && matchesRole && matchesWorkStatus;
@@ -338,7 +381,7 @@ export const MembersWorkload: React.FC = () => {
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
         <div className="shrink-0 border-b border-slate-100 px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="text-sm font-bold text-slate-800">Danh sách nhân viên</h2></div>
+            <div><h2 className="text-sm font-bold text-slate-800">Danh sách nhân sự</h2></div>
             <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">{visibleUsers.length} nhân sự</span>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -349,6 +392,10 @@ export const MembersWorkload: React.FC = () => {
             </label>
             <select aria-label="Lọc phòng ban" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
               <option value="ALL">Tất cả phòng ban</option>
+              {canManageAccounts && <>
+                <option value="ASSIGNED">Đã có phòng ban</option>
+                <option value="UNASSIGNED">Không có phòng ban</option>
+              </>}
               {visibleDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
             </select>
             <select aria-label="Lọc vai trò" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
@@ -394,7 +441,7 @@ export const MembersWorkload: React.FC = () => {
                     <td className="px-5 py-3.5">
                       <div className="flex justify-end gap-1">
                         <button type="button" title="Xem chi tiết" aria-label={`Xem ${user.full_name || user.name}`} onClick={() => { setSelectedUser(user); }} className="rounded-lg p-1.5 hover:bg-blue-50"><Eye className="h-3.5 w-3.5 text-blue-600" /></button>
-                        {canManageAccounts && (isAdmin() || (user.system_role || user.role) !== 'ADMIN') && <>
+                        {canManageAccounts && (isAdmin() || user.role === 'EMPLOYEE' || (canManagePermissions && user.role !== 'ADMIN')) && <>
                           <button type="button" title="Sửa nhân sự" aria-label={`Sửa ${user.full_name || user.name}`} onClick={() => openEdit(user)} className="rounded-lg p-1.5 hover:bg-blue-50"><Edit2 className="h-3.5 w-3.5 text-blue-600" /></button>
                         </>}
                       </div>
@@ -422,15 +469,16 @@ export const MembersWorkload: React.FC = () => {
               <label className="text-xs text-slate-500">Họ tên<input required value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
               <label className="text-xs text-slate-500">Email<input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
               {!editingUser && <label className="text-xs text-slate-500">Mật khẩu<input required minLength={6} type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>}
-              <label className="text-xs text-slate-500">Phòng ban<select value={form.departmentId} onChange={(event) => setForm({ ...form, departmentId: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="">Không chọn</option>{visibleDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
+              <label className="text-xs text-slate-500">Phòng ban<select disabled={!departmentAccess || editingHead || (!!editingUser && (!canManagePermissions || !!transferBlock))} value={form.departmentId} onChange={(event) => changeDepartment(event.target.value)} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="">Không có phòng ban</option>{visibleDepartments.filter(d => String(d.id) !== hrId || inHr || (canManagePermissions && form.systemRole !== 'ADMIN' && editingUser?.role !== 'ADMIN')).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
+              {editingUser && canManagePermissions && (editingHead || transferBlock) && <p className="col-span-full text-xs text-amber-700">{editingHead ? 'Cần miễn nhiệm trưởng phòng trước khi điều chuyển.' : transferBlock}</p>}
               {editingUser && isAdmin() && <label className="text-xs text-slate-500">Giới hạn tải (đơn vị)
                 <input type="number" min={1} max={2147483647} step={1} required disabled={editingUser.capacityUnits == null || staffSaving}
                   value={form.capacityUnits} onChange={event => setForm({ ...form, capacityUnits: event.target.value })}
                   className="mt-1 w-full rounded-xl border px-3 py-2 text-slate-800 disabled:bg-slate-100" />
                 <span className="mt-1 block text-[10px]">{editingUser.capacityUnits == null ? 'Máy chủ chưa trả giới hạn tải.' : 'Thấp 1 · Trung bình 2 · Cao 4'}</span>
               </label>}
-              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!canManagePermissions} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500"><option value="EMPLOYEE">Employee</option>{canManagePermissions && <><option value="MANAGER">Manager</option><option value="HR">Quản lý nhân sự</option></>}{isAdmin() && <option value="ADMIN">Admin</option>}</select></label>
-              <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
+              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!departmentAccess || editingHead || !canManagePermissions || leavingHr || (inHr && form.systemRole === 'HR')} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500">{(!inHr || form.systemRole === 'EMPLOYEE') && <option value="EMPLOYEE">Nhân viên</option>}{canManagePermissions && (!inHr || form.systemRole === 'MANAGER') && <option value="MANAGER">Quản lý</option>}{(inHr || form.systemRole === 'HR') && <option value="HR">Nhân sự (HR)</option>}{isAdmin() && !inHr && !leavingHr && <option value="ADMIN">Admin</option>}</select></label>
+              <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select disabled={editingHead || !canManagePermissions} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
             </div>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => {
               if (editingUser) setIsFormOpen(false);
