@@ -1,9 +1,11 @@
 import { MetricDialog, type Selection } from './MetricDialog';
 import { ProjectFilter } from './ProjectFilter';
+import { projectPeriod } from './projectPeriod';
+import { isFinishedProject } from '../tasks/projectStatus';
 import { TaskDetailDialog } from '../tasks/TaskDetailDialog';
 import { taskApi } from '../../services/api/task.api';
 import { Task } from '../../types';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChartNoAxesCombined, Printer, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { ApiError } from '../../services/api/client';
@@ -266,6 +268,7 @@ export function PerformanceView({area}:{area:Area}) {
   const [range,setRange]=useState<Range>(()=>({scope:'',...defaults()}));
   const [mode,setMode]=useState('30');
   const [draft,setDraft]=useState(defaults);
+  const regularPeriod=useRef<{mode:string; dates:Omit<Range,'scope'>}>({mode:'30',dates:draft});
   const [report,setReport]=useState<Report>();
   const [insight,setInsight]=useState<Insight>();
   const [history,setHistory]=useState<HistoryItem[]>([]);
@@ -288,7 +291,14 @@ export function PerformanceView({area}:{area:Area}) {
         items=own ? [own] : items.slice(0,1);
       }
       setScopes(items);
-      if(items.length) setRange(r=>({...r,scope:items[0].key}));
+      if(items.length) {
+        const full=projectPeriod(items[0]);
+        const dates=full ?? defaults();
+        setSavedId(0);
+        setMode(full?'project':'30');
+        setDraft(dates);
+        setRange({scope:items[0].key,...dates});
+      }
       else { setError(people?'Bạn chưa phụ trách phòng ban nào.':'Bạn chưa quản lý dự án nào.'); setLoading(false); }
     }).catch(e=>{if(active){setError(message(e));setLoading(false);}});
     return ()=>{active=false;};
@@ -312,10 +322,24 @@ export function PerformanceView({area}:{area:Area}) {
     return ()=>{active=false;};
   },[range,savedId]);
 
+  const selectedProject = !people && range.scope.startsWith('P:')
+    ? scopes.find(scope => scope.key === range.scope) : undefined;
+  const fullPeriod=projectPeriod(selectedProject);
+  const applyPeriod=(scope:string, nextMode:string, dates:Omit<Range,'scope'>)=>{
+    setSavedId(0);
+    setMode(nextMode);
+    setDraft({start:dates.start,end:dates.end});
+    setRange({scope,...dates});
+  };
   const select=(scope:string)=>{
     if(busy) return;
-    setSavedId(0); setRange({...range,scope});
-    setDraft({start:range.start,end:range.end});
+    const full=projectPeriod(scopes.find(item=>item.key===scope));
+    if(!fullPeriod && !savedId) {
+      const {start,end,calendarMonth}=range;
+      regularPeriod.current={mode,dates:{start,end,calendarMonth}};
+    }
+    if(full) applyPeriod(scope,'project',full);
+    else applyPeriod(scope,regularPeriod.current.mode,regularPeriod.current.dates);
   };
   const analyze=async()=>{
     if(busy || !report) return;
@@ -339,8 +363,6 @@ export function PerformanceView({area}:{area:Area}) {
   };
   const valid=draft.start && draft.end && draft.start<=draft.end && draft.end<=dateKey()
     && Date.parse(draft.end)-Date.parse(draft.start)<366*86400000;
-  const selectedProject = !people && range.scope.startsWith('P:')
-    ? scopes.find(scope => scope.key === range.scope) : undefined;
   const dirty=draft.start!==range.start || draft.end!==range.end || (mode==='custom' && !!range.calendarMonth);
   return <div className={'performance-page text-sm text-slate-800 ' + (people ? 'people-performance space-y-3' : 'project-performance space-y-3')}>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -353,6 +375,8 @@ export function PerformanceView({area}:{area:Area}) {
             setMode('custom');
             setDraft({start:previous.start,end:previous.end});
             setRange({scope:range.scope,start:previous.start,end:previous.end});
+          } else if(fullPeriod) {
+            applyPeriod(range.scope,'project',fullPeriod);
           }
           setSavedId(id);
         }}>
@@ -386,19 +410,20 @@ export function PerformanceView({area}:{area:Area}) {
           </strong>
           <div className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] tabular-nums text-slate-500">
             <span>Bắt đầu <b className="font-semibold text-blue-700">{selectedProject.startDate ? short(selectedProject.startDate) : 'Chưa cập nhật'}</b></span>
-            <span>Kết thúc <b className="font-semibold text-blue-700">{selectedProject.endDate ? short(selectedProject.endDate) : 'Chưa cập nhật'}</b></span>
+            <span>{fullPeriod?'Hoàn thành':'Kết thúc'} <b className="font-semibold text-blue-700">{selectedProject.endDate ? short(selectedProject.endDate) : 'Chưa cập nhật'}</b></span>
           </div>
         </div>
       )}
       <select aria-label="Kỳ báo cáo" className={field+' sm:ml-auto'} value={mode} onChange={e=>{
         const next=e.target.value;
-        setMode(next);
-        if(next==='custom') return;
-        const dates=preset(next);
-        setDraft(dates); setSavedId(0); setRange({scope:range.scope,...dates,calendarMonth:next==='month'||next==='last'});
+        if(next==='custom') { setMode(next); return; }
+        if(next==='project' && fullPeriod) return applyPeriod(range.scope,next,fullPeriod);
+        applyPeriod(range.scope,next,{...preset(next),calendarMonth:next==='month'||next==='last'});
       }}>
-        <option value="7">7 ngày qua</option><option value="30">30 ngày qua</option>
-        <option value="month">Tháng này</option><option value="last">Tháng trước</option>
+        {fullPeriod ? <option value="project">Toàn bộ dự án</option> : <>
+          <option value="7">7 ngày qua</option><option value="30">30 ngày qua</option>
+          <option value="month">Tháng này</option><option value="last">Tháng trước</option>
+        </>}
         <option value="custom">Tùy chọn</option>
       </select>
       {mode==='custom' && <>
@@ -409,10 +434,16 @@ export function PerformanceView({area}:{area:Area}) {
         {!valid && <span className="text-red-600">Chọn tối đa 366 ngày, đến hôm nay.</span>}
       </>}
     </fieldset>
+    {selectedProject && isFinishedProject(selectedProject.status ?? undefined) && !fullPeriod &&
+      <p className="text-xs text-amber-800">Dự án thiếu mốc thời gian hợp lệ. Chọn kỳ tùy chỉnh để xem báo cáo.</p>}
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-rose-700 print:hidden">{error}</p>}
     {loading && <p role="status">Đang tổng hợp số liệu…</p>}
     {report && <>
-      {detail && <TaskDetailDialog detail={detail} onClose={()=>setDetail(null)} onChanged={()=>select(range.scope)}/>}
+      {detail && <TaskDetailDialog detail={detail} onClose={()=>setDetail(null)} onChanged={()=>setRange({...range})}/>}
+      {report.scope.totals && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+        <strong className="text-sm">Toàn dự án đã hoàn thành {report.scope.totals.completed}/{report.scope.totals.total} công việc</strong>
+        {report.scope.totals.beforeStart>0 && <span>{report.scope.totals.beforeStart} việc được tạo trước ngày bắt đầu. Các chỉ số trong kỳ tính trên {report.period.created} việc tạo từ {short(report.period.start)} đến {short(report.period.end)}.</span>}
+      </div>}
 
       {insight && <section className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
           <h3 className="flex items-center gap-2 font-bold text-indigo-900"><Sparkles size={17}/> Nhận định AI</h3>

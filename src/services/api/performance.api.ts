@@ -2,7 +2,10 @@ import { apiClient, ApiResponse, unwrapResponse } from './client';
 
 export type Area = 'PROJECTS' | 'PEOPLE';
 export type Staff = { overdue:number; id:number; name:string; units:number; capacity:number; open:number; assigned:number; completed:number; onTime:number; delayed:number };
-export type Scope = {key:string; name:string; status?:string|null; startDate?:string|null; endDate?:string|null};
+export type Scope = {
+  key:string; name:string; status?:string|null; startDate?:string|null; endDate?:string|null;
+  totals?: {total:number; completed:number; beforeStart:number} | null;
+};
 export type Range = {scope:string; start:string; end:string; calendarMonth?:boolean};
 export type Period = {
   start:string; end:string; created:number; assigned:number; completed:number; onTime:number;

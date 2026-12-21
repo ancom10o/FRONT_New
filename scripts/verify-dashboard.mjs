@@ -7,6 +7,7 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
       export * from './src/features/dashboard/metrics';
+      export { projectPeriod } from './src/features/dashboard/projectPeriod';
       export { apiClient } from './src/services/api/client';
       export { dashboardApi } from './src/services/api/dashboard.api';
       export { projectApi } from './src/services/api/project.api';
@@ -17,8 +18,20 @@ const bundle = await build({
   define: { 'import.meta.env.VITE_API_BASE_URL': '"/api"' },
 });
 globalThis.localStorage = { getItem: () => null };
-const { apiClient, dashboardApi, projectApi, taskApi, dayDifference, dateKey, completionPercent, workloadUnits, isOpenTask, nearestDeadlineFirst } =
+const { apiClient, dashboardApi, projectApi, taskApi, dayDifference, dateKey, completionPercent, workloadUnits, isOpenTask, nearestDeadlineFirst, projectPeriod } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+
+test('Báo cáo toàn dự án dùng đúng mốc bắt đầu và hoàn thành, kể cả khi qua năm', () => {
+  const scope = {key:'P:4', status:'COMPLETED', startDate:'2025-10-06', endDate:'2026-02-20'};
+  const period = changes => projectPeriod({...scope, ...changes}, '2026-12-21');
+  assert.deepEqual(period({}), {start:'2025-10-06',end:'2026-02-20'});
+  assert.deepEqual(period({startDate:scope.endDate}), {start:scope.endDate,end:scope.endDate});
+  assert.equal(period({startDate:'2024-01-01'}).start, '2024-01-01');
+  for (const change of [{status:'ACTIVE'}, {status:'PLANNING'}, {key:'D:4'}, {key:'PROJECTS'},
+    {startDate:null}, {endDate:null}, {startDate:'2026-03-01'}, {endDate:'2027-01-01'}]) {
+    assert.equal(period(change), undefined);
+  }
+});
 
 test('Ngày Việt Nam, cuối năm và mốc cảnh báo 7 ngày', () => {
   assert.equal(dateKey(new Date('2026-12-13T17:01:00Z')), '2026-12-14');
