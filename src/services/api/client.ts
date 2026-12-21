@@ -15,7 +15,7 @@ export const apiClient: AxiosInstance = axios.create({
 
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('accessToken');
+    const token = sessionStorage.getItem('accessToken');
     if (token && config.headers) {
       config.headers.Authorization = ['Bearer', token].join(' ');
     }
@@ -55,9 +55,9 @@ apiClient.interceptors.response.use(
     const message = !status
       ? 'Chưa thể kết nối. Vui lòng kiểm tra mạng và thử lại.'
       : messages[status] ?? 'Chưa thể xử lý yêu cầu. Vui lòng thử lại sau.';
-    if (status === 401 && !login && localStorage.getItem('accessToken') &&
-        error.config?.headers?.Authorization === 'Bearer ' + localStorage.getItem('accessToken')) {
-      localStorage.removeItem('accessToken');
+    if (status === 401 && !login && sessionStorage.getItem('accessToken') &&
+        error.config?.headers?.Authorization === 'Bearer ' + sessionStorage.getItem('accessToken')) {
+      sessionStorage.removeItem('accessToken');
       window.dispatchEvent(new Event('session-expired'));
     }
     return Promise.reject(new ApiError(message, status));

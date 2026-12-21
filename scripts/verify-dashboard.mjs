@@ -17,7 +17,7 @@ const bundle = await build({
   write: false, bundle: true, platform: 'browser', format: 'esm',
   define: { 'import.meta.env.VITE_API_BASE_URL': '"/api"' },
 });
-globalThis.localStorage = { getItem: () => null };
+globalThis.sessionStorage = { getItem: () => null };
 const { apiClient, dashboardApi, projectApi, taskApi, dayDifference, dateKey, completionPercent, workloadUnits, isOpenTask, nearestDeadlineFirst, projectPeriod } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 

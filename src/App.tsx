@@ -54,8 +54,8 @@ export const App: React.FC = () => {
   const userId = useAuthStore(s => s.currentUser.id);
   const setCurrentUser = useAuthStore(s => s.setCurrentUser);
   const activeTab = useAuthStore(s => s.activeTab);
-  const [loggedIn, setLoggedIn] = useState(() => Boolean(localStorage.getItem('accessToken')));
-  const [restoring, setRestoring] = useState(() => Boolean(localStorage.getItem('accessToken')));
+  const [loggedIn, setLoggedIn] = useState(() => Boolean(sessionStorage.getItem('accessToken')));
+  const [restoring, setRestoring] = useState(() => Boolean(sessionStorage.getItem('accessToken')));
   const [restoreError, setRestoreError] = useState('');
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const role = useAuthStore(s => s.currentUser.role);
@@ -106,7 +106,7 @@ export const App: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => { setMobileMenuOpen(false); }, [activeTab, loggedIn]);
   useEffect(() => {
-    if (!localStorage.getItem('accessToken')) { setRestoring(false); return; }
+    if (!sessionStorage.getItem('accessToken')) { setRestoring(false); return; }
     let active = true;
     setRestoring(true);
     setRestoreError('');
@@ -116,7 +116,7 @@ export const App: React.FC = () => {
       setCurrentUser(user); setLoggedIn(true);
     }).catch(() => {
       if (!active) return;
-      if (localStorage.getItem('accessToken')) setRestoreError('Chưa thể tải tài khoản. Kiểm tra kết nối rồi thử lại.');
+      if (sessionStorage.getItem('accessToken')) setRestoreError('Chưa thể tải tài khoản. Kiểm tra kết nối rồi thử lại.');
       else setLoggedIn(false);
     }).finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
@@ -125,10 +125,10 @@ export const App: React.FC = () => {
   if (restoreError) return <main className="grid min-h-dvh place-items-center bg-slate-50 p-4">
     <div role="alert" className="space-y-3 text-sm">{restoreError}
       <div className="flex gap-4"><button onClick={() => setRestoreAttempt(value => value + 1)} className="font-semibold text-blue-700">Thử lại</button>
-        <button onClick={() => { localStorage.removeItem('accessToken'); setRestoreError(''); setLoggedIn(false); }}>Đăng nhập lại</button></div>
+        <button onClick={() => { sessionStorage.removeItem('accessToken'); setRestoreError(''); setLoggedIn(false); }}>Đăng nhập lại</button></div>
     </div></main>;
   if (!loggedIn) return <LoginView notice={sessionExpired ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : undefined} onLoggedIn={() => { setSessionExpired(false); setLoggedIn(true); }} />;
-  const logout = () => { localStorage.removeItem('accessToken'); setLoggedIn(false); };
+  const logout = () => { sessionStorage.removeItem('accessToken'); setLoggedIn(false); };
   const isPortfolioGantt = activeTab === 'timeline' || activeTab === 'gantt';
   const isViewportList = isPortfolioGantt || ['members', 'manager-team', 'departments', 'permissions', 'projects', 'employee-projects', 'tasks', 'alerts'].includes(activeTab);
   const isViewportContent = isViewportList || activeTab === 'messages';

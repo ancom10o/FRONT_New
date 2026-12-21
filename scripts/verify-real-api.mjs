@@ -25,7 +25,7 @@ try {
     define: { 'import.meta.env.VITE_USE_MOCK_API': '"true"', 'import.meta.env.VITE_API_BASE_URL': '"/api"' },
   });
   const storage = new Map();
-  globalThis.localStorage = {
+  globalThis.sessionStorage = {
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
     removeItem: key => storage.delete(key),

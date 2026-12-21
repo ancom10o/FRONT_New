@@ -26,7 +26,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoggedIn, notice }) => {
     setError('');
     try {
       const login = await authApi.login(email.trim(), password);
-      localStorage.setItem('accessToken', login.accessToken || login.token || '');
+      sessionStorage.setItem('accessToken', login.accessToken || login.token || '');
       const user: User = {
         id: login.userId,
         full_name: login.fullName,
