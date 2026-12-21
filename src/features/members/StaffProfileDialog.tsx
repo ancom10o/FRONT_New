@@ -58,6 +58,10 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [projectsError, setProjectsError] = useState('');
   const [selectedEmployeeProfile, setSelectedEmployeeProfile] = useState<EmployeeProfile | null>(null);
+  const targetRole = selectedEmployeeProfile?.systemRole ?? selectedUser.role;
+  const canEditProfile = isAdmin() || (
+    currentUser.role === 'HR' && (targetRole === 'EMPLOYEE' || targetRole === 'MANAGER')
+  );
   const [isProfileEditing, setIsProfileEditing] = useState(false);
   const [profileDraft, setProfileDraft] = useState({ phone: '', dateOfBirth: '', gender: '', address: '', cccd: '', skills: '[]', educations: '[]', certifications: '[]', languages: '[]', notes: '{}' });
   const [profileSaving, setProfileSaving] = useState(false);
@@ -217,7 +221,19 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
                 <UserAvatar id={selectedUser.id} name={selectedUser.full_name || selectedUser.name} src={selectedEmployeeProfile?.profile?.avatarUrl} className="h-14 w-14 bg-white text-2xl text-blue-700 shadow-sm"/>
                 <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{department?.name || 'Chưa phân phòng ban'} · {displayLabel(selectedUser.system_role || selectedUser.role)}</p></div>
               </div>
-              <div className="mb-4 flex flex-wrap items-center justify-end gap-2"><div className="flex gap-2">{canReviewProfiles && <><input ref={cvInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(event) => void importCvToDraft(event.target.files?.[0])} /><button type="button" disabled={cvBusy} onClick={() => cvInputRef.current?.click()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-700 disabled:opacity-50">{cvBusy ? 'Đang số hóa CV…' : 'Số hóa từ CV'}</button></>}{currentUser.role === 'ADMIN' && <button type="button" onClick={() => setIsProfileEditing((value) => !value)} className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-semibold text-white">{isProfileEditing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}</button>}</div></div>
+              <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+                {canReviewProfiles && <>
+                  <input ref={cvInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(event) => void importCvToDraft(event.target.files?.[0])} />
+                  <button type="button" disabled={cvBusy} onClick={() => cvInputRef.current?.click()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-700 disabled:opacity-50">{cvBusy ? 'Đang số hóa CV…' : 'Số hóa từ CV'}</button>
+                </>}
+                {canEditProfile && (
+                  <button type="button" disabled={!selectedEmployeeProfile || profileSaving || cvBusy}
+                    onClick={() => setIsProfileEditing((value) => !value)}
+                    className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-50">
+                    {isProfileEditing ? 'Đóng chỉnh sửa' : 'Chỉnh sửa hồ sơ'}
+                  </button>
+                )}
+              </div>
               {canReviewProfiles && <p className="-mt-2 mb-3 text-[10px] text-slate-400">Tối đa 20 lượt số hóa mỗi ngày; lượt bắt đầu xử lý vẫn được tính nếu Gemini quá tải hoặc hết thời gian chờ.</p>}
               {cvError && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{cvError}</p>}
               {isProfileEditing && cvIdentity && <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"><p className="font-semibold">Dữ liệu từ CV đang ở dạng bản nháp. Kiểm tra các trường bên dưới rồi bấm “Lưu hồ sơ”.</p><p className="mt-1">Tên trên CV: {cvIdentity.extractedName || 'Không nhận diện được'} · Email trên CV: {cvIdentity.extractedEmail || 'Không nhận diện được'}</p><p className="mt-1">Tài khoản đang cập nhật: {selectedUser.full_name || selectedUser.name} · {selectedUser.email}. Tên và email đăng nhập không bị thay đổi.</p></div>}
