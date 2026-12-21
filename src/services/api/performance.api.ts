@@ -9,7 +9,7 @@ export type Scope = {
 export type Range = {scope:string; start:string; end:string; calendarMonth?:boolean};
 export type Period = {
   start:string; end:string; created:number; assigned:number; completed:number; onTime:number;
-  delayed:number; unknown:number; review:number; openLate:number; lateDays:number;
+  delayed:number; unknown:number; review:number; openLate:number; everLate?:number|null; demoCompletions?:number; lateDays:number;
 };
 export type Load = {
   people:number; capacity:number; units:number; overloaded:number; excess:number; open:number;

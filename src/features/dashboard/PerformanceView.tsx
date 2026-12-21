@@ -180,8 +180,9 @@ function Comparison({r,people,openTask}:{r:Report;people:boolean;openTask:(id:nu
   const [selection,setSelection]=useState<Selection>();
   const canInspect=Array.isArray(r.breakdown);
   const live=canInspect && r.period.end===r.measured?.slice(0,10);
+  const finished=!people && isFinishedProject(r.scope.status ?? undefined) && r.period.everLate!=null;
   const keys=people ? ['people','period.created','period.punctual','late']
-    : ['period.created','period.review','period.unassigned','late'];
+    : ['period.created','period.review','period.unassigned',finished?'period.everLate':'late'];
   const a=r.period, b=r.previous;
   const l=r.load;
   const stats=people ? [
@@ -193,7 +194,7 @@ function Comparison({r,people,openTask}:{r:Report;people:boolean;openTask:(id:nu
     ['Tiến độ trong kỳ',percent(rate(a.completed,a.created)),'text-blue-700'],
     ['Chờ duyệt',a.review,'text-indigo-700'],
     ['Chưa giao',a.created-a.assigned,'text-amber-700'],
-    ['Đang quá hạn',l?.late ?? '—','text-rose-600'],
+    finished ? ['Từng quá hạn',a.everLate ?? '—','text-rose-600'] : ['Đang quá hạn',l?.late ?? '—','text-rose-600'],
   ];
 
   return <>
@@ -211,19 +212,25 @@ function Comparison({r,people,openTask}:{r:Report;people:boolean;openTask:(id:nu
           {[a,b].map((p,i)=><span key={i} className="flex items-center gap-2"><i className={'h-2.5 w-2.5 rounded-sm '+(i?'bg-slate-300':'bg-blue-600')}/>{i?'Kỳ trước':'Kỳ chọn'} · {dates(p)}</span>)}
         </div>
         <div className="space-y-2">
-          {([['created','Tổng việc'],['completed','Hoàn thành'],['onTime','Đúng hạn'],['delayed','Xong trễ'],['openLate','Quá hạn'],['review','Chờ duyệt']] as const).map(([key,title])=>
+          {([['created','Tổng việc'],['completed','Hoàn thành'],['onTime','Đúng hạn'],['delayed','Xong trễ'],['everLate','Từng quá hạn'],['openLate','Đang quá hạn'],['review','Chờ duyệt']] as const).filter(([key])=>key!=='everLate' || a.everLate!=null).map(([key,title])=>
             <div key={key} className="flex items-center gap-2 text-xs">
               <button disabled={!canInspect} className="w-24 text-left enabled:hover:text-blue-700"
                 onClick={()=>setSelection({key:'period.'+key,title})}>{title}</button>
               <div className="flex-1">{[a,b].map((v,i)=><button key={i}
-                disabled={!canInspect} aria-label={title+' '+dates(v)+' · '+v[key]}
+                disabled={!canInspect} aria-label={title+' '+dates(v)+' · '+(v[key]??'—')}
                 onClick={()=>setSelection({key:(i?'previous.':'period.')+key,title})}
                 className="flex w-full items-center gap-2 rounded enabled:hover:bg-blue-50 enabled:hover:text-blue-700">
-                <div className="flex-1 rounded bg-slate-50"><div style={{width:(100*v[key]/Math.max(1,a.created,b.created))+'%'}} className={'h-2 rounded '+(i?'bg-slate-300':'bg-blue-600')}/></div>
-                <b className="w-8 text-right">{v[key]}</b>
+                <div className="flex-1 rounded bg-slate-50"><div style={{width:(100*(v[key]??0)/Math.max(1,a.created,b.created))+'%'}} className={'h-2 rounded '+(i?'bg-slate-300':'bg-blue-600')}/></div>
+                <b className="w-8 text-right">{v[key]??'—'}</b>
               </button>)}</div>
             </div>)}
         </div>
+        {finished && <p className="mt-3 text-sm text-slate-700">
+          Đúng hạn <b>{percent(punctual(a))}</b> trong số việc đủ dữ liệu.
+          {a.delayed>0 && <> Trung bình mỗi việc xong trễ chậm <b>{(a.lateDays/a.delayed).toLocaleString('vi-VN',{maximumFractionDigits:2})} ngày</b>.</>}
+        </p>}
+        {a.everLate!=null && <p className="mt-2 text-xs text-slate-500">“Từng quá hạn” gồm cả việc xong trễ, đang quá hạn và việc được gia hạn sau khi đã quá hạn. Mỗi việc chỉ tính một lần.</p>}
+        {!!a.demoCompletions && <p className="mt-2 text-xs text-slate-500">Có {a.demoCompletions} mốc hoàn thành mô phỏng trong kỳ chọn.</p>}
         {!!a.unknown && <p className="mt-2 text-xs text-amber-700">{a.unknown} việc thiếu mốc tính đúng hạn</p>}
       </section>
       {people ? <TeamWork report={r} show={live?setSelection:undefined}/> : <ProjectWork report={r} show={live?setSelection:undefined}/>}
