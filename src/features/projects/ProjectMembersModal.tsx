@@ -5,7 +5,8 @@ import { useDialog } from '../../hooks/useDialog';
 import { canManageProject } from './projectPermissions';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Trash2, X } from 'lucide-react';
-import { Project, User } from '../../types';
+import { Department, Project, User } from '../../types';
+import { departmentApi } from '../../services/api/department.api';
 import { userApi } from '../../services/api/user.api';
 import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
 import { useAuthStore } from '../../store/auth.store';
@@ -38,9 +39,12 @@ const profileMatch = (profileText: string, query: string) => {
 
 export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
   const currentUser = useAuthStore((state) => state.currentUser);
+  const canManage = canManageProject(currentUser, project);
+  const myDepartmentId = currentUser.departmentId ?? currentUser.department_id;
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const dialogRef = useDialog(!!project, onClose);
   const [users, setUsers] = useState<User[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [projectRole, setProjectRole] = useState('MEMBER');
   const [error, setError] = useState('');
@@ -52,13 +56,14 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
 
   const load = async () => {
     if (!project) return;
-    const [memberData, userData] = await Promise.all([
+    const [memberData, userData, departmentData] = await Promise.all([
       projectMemberApi.getMembers(project.id),
-      userApi.getUsers(),
+      canManage ? userApi.getProjectMemberOptions(project.id) : [],
+      canManage ? departmentApi.getDepartments() : [],
     ]);
     setMembers(memberData);
     setUsers(userData);
-
+    setDepartments(departmentData);
   };
 
   useEffect(() => {
@@ -66,14 +71,18 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
     setLoading(true);
     load().catch((loadError) => setError(loadError instanceof Error ? loadError.message : 'Không thể tải thành viên dự án'))
       .finally(() => setLoading(false));
-  }, [project?.id]);
+  }, [project?.id, canManage]);
 
   const searching = Boolean(search.trim());
   const profileCache = React.useRef(new Map<string, string>());
   useEffect(() => {
     if (!searching || !users.length) return;
     let active = true;
-    const pending = users.filter(user => !profileCache.current.has(String(user.id)));
+    // Cross-department selection grants directory access only, not access to private profiles.
+    const pending = users.filter(user =>
+      (currentUser.role === 'ADMIN' || (Number(myDepartmentId) > 0 && String(user.departmentId) === String(myDepartmentId)))
+      && (departmentFilter === 'ALL' || String(user.departmentId) === departmentFilter)
+      && !profileCache.current.has(String(user.id)));
     const readProfiles = async () => {
       for (let i = 0; active && i < pending.length; i += 4) {
         await Promise.all(pending.slice(i, i + 4).map(async user => {
@@ -90,7 +99,7 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
     };
     void readProfiles();
     return () => { active = false; };
-  }, [users, searching]);
+  }, [users, searching, departmentFilter, currentUser.role, myDepartmentId]);
 
   const availableUsers = useMemo(() => {
     const memberIds = new Set([...members.map((member) => String(member.userId)), ...selectedUsers.map((user) => String(user.id))]);
@@ -99,7 +108,7 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
       if (user.status !== 'ACTIVE' || memberIds.has(String(user.id))) return [];
       if (departmentFilter !== 'ALL' && String(user.departmentId ?? user.department_id) !== departmentFilter) return [];
       const match = term ? profileMatch(profileSearchText[String(user.id)] || '', search) : '';
-      const summary = normalizeSearch([user.full_name || user.name, user.email, user.specialization, ...(user.skills || [])].join(' '));
+      const summary = normalizeSearch([user.full_name || user.name, user.email, user.departmentName, user.specialization, ...(user.skills || [])].join(' '));
       return !term || match || summary.includes(term) ? [{ ...user, match }] : [];
     });
   }, [members, users, search, departmentFilter, selectedUsers, profileSearchText]);
@@ -155,7 +164,6 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
   };
 
   if (!project) return null;
-  const canManage = canManageProject(currentUser, project);
   const hasManager = members.some(member => member.projectRole?.toUpperCase() === 'PROJECT_MANAGER');
   const managerCount = selectedUsers.filter(user => user.role === 'MANAGER').length;
   const canAssignManager = canManage && !hasManager && managerCount === 1 && !loading;
@@ -170,7 +178,13 @@ export const ProjectMembersModal: React.FC<Props> = ({ project, onClose }) => {
         </div>
         <div className="flex min-h-0 flex-col px-5 pb-4">
         {error && <div className="mt-3 rounded-xl bg-red-50 text-red-700 px-3 py-2 text-xs">{error}</div>}
-        {canManage && !loading && <fieldset disabled={adding || memberBusy} className="member-picker mt-3 shrink-0 space-y-2"><div className="flex flex-wrap gap-2"><label className="relative min-w-40 flex-1"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"/><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên hoặc thông tin hồ sơ..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs" /></label><select aria-label="Lọc nhân sự theo phòng ban" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"><option value="ALL">Tất cả phòng ban</option>{Array.from(new Map(users.map((user) => [String(user.departmentId ?? user.department_id), user.departmentName || user.department_name || 'Chưa có phòng ban']))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></div>{(search.trim() || departmentFilter !== 'ALL') && <div className="member-results max-h-[18dvh] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1">{availableUsers.map((user) => <button key={user.id} type="button" onClick={() => { setSelectedUserId(String(user.id)); setSelectedUsers((current) => current.some((item) => item.id === user.id) ? current : [...current, user]); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-blue-50"><span><b className="block text-xs text-slate-700">{user.full_name || user.name}</b><span className="text-[10px] text-slate-400">{user.departmentName || user.department_name || 'Chưa có phòng ban'} · {user.match || user.email}</span></span><span className="text-[10px] font-semibold text-blue-600">Chọn</span></button>)}{!availableUsers.length && <p className="px-3 py-4 text-center text-[11px] text-slate-400">Không tìm thấy nhân sự phù hợp.</p>}{availableUsers.length > 5 && <p className="px-3 py-2 text-center text-[10px] text-slate-400">Cuộn để xem thêm kết quả</p>}</div>}<div className="flex flex-wrap gap-2">
+        {canManage && !loading && <fieldset disabled={adding || memberBusy} className="member-picker mt-3 shrink-0 space-y-2"><div className="flex flex-wrap gap-2"><label className="relative min-w-40 flex-1"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"/><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên hoặc thông tin hồ sơ..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs" /></label>
+            <select aria-label="Lọc nhân sự theo phòng ban" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+              <option value="ALL">Tất cả phòng ban</option>
+              {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+              {users.some((user) => !user.departmentId) && <option value="0">Chưa có phòng ban</option>}
+            </select>
+          </div>{(search.trim() || departmentFilter !== 'ALL') && <div className="member-results max-h-[18dvh] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1">{availableUsers.map((user) => <button key={user.id} type="button" onClick={() => { setSelectedUserId(String(user.id)); setSelectedUsers((current) => current.some((item) => item.id === user.id) ? current : [...current, user]); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-blue-50"><span><b className="block text-xs text-slate-700">{user.full_name || user.name}</b><span className="text-[10px] text-slate-400">{user.departmentName || user.department_name || 'Chưa có phòng ban'} · {user.match || user.email}</span></span><span className="text-[10px] font-semibold text-blue-600">Chọn</span></button>)}{!availableUsers.length && <p className="px-3 py-4 text-center text-[11px] text-slate-400">Không tìm thấy nhân sự phù hợp.</p>}{availableUsers.length > 5 && <p className="px-3 py-2 text-center text-[10px] text-slate-400">Cuộn để xem thêm kết quả</p>}</div>}<div className="flex flex-wrap gap-2">
           <select aria-label="Chọn nhân sự để thêm" value={selectedUserId} onChange={(event) => { const value = event.target.value; setSelectedUserId(value); const user = users.find((item) => String(item.id) === value); if (user) setSelectedUsers((current) => current.some((item) => item.id === user.id) ? current : [...current, user]); }} className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
             <option value="">Chọn nhân sự</option>
             {availableUsers.map((user) => <option key={user.id} value={user.id}>{user.full_name || user.name}</option>)}

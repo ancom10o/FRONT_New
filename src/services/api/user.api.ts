@@ -59,6 +59,10 @@ export interface ProfileProject {
 }
 
 export const userApi = {
+  getProjectMemberOptions: async (projectId: number | string): Promise<User[]> => {
+    const response = await apiClient.get<ApiResponse<BackendUser[]>>(`/projects/${projectId}/member-options`);
+    return unwrapResponse(response.data).map(mapUser);
+  },
   getProjectHistory: async (id: number | string): Promise<ProfileProject[]> =>
     unwrapResponse((await apiClient.get<ApiResponse<ProfileProject[]>>(`/users/${id}/project-history`)).data),
   getUsers: async (): Promise<User[]> => {
