@@ -9,9 +9,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BriefcaseBusiness, ChevronDown, ChevronRight, Edit2, Eye, FileText, LoaderCircle, Plus, Search, ShieldCheck, Users } from 'lucide-react';
 import { departmentApi } from '../../services/api/department.api';
 import { userApi } from '../../services/api/user.api';
-import { projectApi } from '../../services/api/project.api';
+import { hrApi, type WorkloadMembership } from '../../services/api/hr.api';
 import { taskApi } from '../../services/api/task.api';
-import { ProjectMember, projectMemberApi } from '../../services/api/project-member.api';
+import { projectMemberApi } from '../../services/api/project-member.api';
 import { employeeProfileApi } from '../../services/api/employee-profile.api';
 import { Department, User } from '../../types';
 import { useAuthStore } from '../../store/auth.store';
@@ -21,7 +21,14 @@ import { ProfileApprovalBoard } from './ProfileApprovalBoard';
 import { workloadUnits as calculateLoad } from '../dashboard/metrics';
 
 type PerformanceTask = import('../../types').Task;
-type EmployeePerformance = { projects: ProjectMember[]; tasks: PerformanceTask[] };
+type EmployeePerformance = { projects: WorkloadMembership[]; tasks: PerformanceTask[] };
+
+const getDepartmentWorkloads = async () => {
+  const [memberships, tasks] = await Promise.all([
+    projectMemberApi.getDepartmentMemberships(), taskApi.getDepartmentTasks(),
+  ]);
+  return { memberships, tasks };
+};
 
 const loadLevel = (load: number, capacity?: number) => {
   if (!capacity) return 'UNKNOWN';
@@ -74,6 +81,7 @@ export const MembersWorkload: React.FC = () => {
   const canReviewProfiles = isAdmin() || currentUser.role === 'HR';
   const canManageAccounts = canManageStaff() && currentUser.role !== 'MANAGER';
   const isHrHead = currentUser.role === 'HR' && !!departmentAccess?.hrHead;
+  const canViewPerformance = isAdmin() || isHrHead || currentUser.role === 'MANAGER';
   const canManagePermissions = isAdmin() || isHrHead;
   const [activeSection, setActiveSection] = useState<'staff' | 'create' | 'performance' | 'permissions' | 'approvals'>('staff');
   useEffect(() => {
@@ -104,7 +112,7 @@ export const MembersWorkload: React.FC = () => {
   const [pausedProjects, setPausedProjects] = useState<{ projectId: number; projectName: string }[]>([]);
   const [transferBlock, setTransferBlock] = useState('');
   useEffect(() => {
-    if (!editingUser || !isFormOpen || !canManagePermissions || editingUser.role === 'ADMIN') return;
+    if (!editingUser || !isFormOpen || activeSection === 'performance' || !canManagePermissions || editingUser.role === 'ADMIN') return;
     let live = true;
     setPausedProjects([]);
     setTransferBlock('Đang kiểm tra dự án…');
@@ -115,7 +123,7 @@ export const MembersWorkload: React.FC = () => {
       if (live) setTransferBlock(project ? `Chưa thể chuyển phòng vì còn tham gia dự án “${project.projectName}”.` : '');
     }).catch(() => { if (live) setTransferBlock('Chưa kiểm tra được dự án. Mở lại hồ sơ để thử lại.'); });
     return () => { live = false; };
-  }, [editingUser, isFormOpen, canManagePermissions]);
+  }, [editingUser, isFormOpen, activeSection, canManagePermissions]);
 
   const changeDepartment = (departmentId: string) => {
     const original = String(editingUser?.departmentId || editingUser?.department_id || '');
@@ -150,24 +158,25 @@ export const MembersWorkload: React.FC = () => {
   useEffect(() => { loadData().catch(() => undefined); }, []);
 
   useEffect(() => {
-    if (!(isAdmin() || currentUser.role === 'MANAGER') || activeSection !== 'performance') return;
+    if (activeSection !== 'performance') return;
+    if (!canViewPerformance) {
+      setPerformance({});
+      setIsFormOpen(false);
+      setActiveSection('staff');
+      return;
+    }
     let active = true;
     setPerformanceLoading(true);
     setPerformanceError('');
-    Promise.all([
-      projectApi.getProjects(),
-      currentUser.role === 'MANAGER' ? taskApi.getDepartmentTasks() : taskApi.getTasks(),
-    ]).then(async ([projects, tasks]) => {
-      const memberLists = currentUser.role === 'MANAGER'
-        ? [await projectMemberApi.getDepartmentMemberships()]
-        : await Promise.all(projects.map((project) => projectMemberApi.getMembers(project.id)));
+    const request = currentUser.role === 'MANAGER' ? getDepartmentWorkloads() : hrApi.getWorkloads();
+    request.then(({ memberships, tasks }) => {
       if (!active) return;
       const byUser: Record<string, EmployeePerformance> = {};
       users.forEach((user) => { byUser[String(user.id)] = { projects: [], tasks: [] }; });
-      memberLists.forEach((members, index) => members.forEach((member) => {
+      memberships.forEach((member) => {
         const key = String(member.userId);
-        if (byUser[key]) byUser[key].projects.push({ ...member, projectName: ('projectName' in member ? member.projectName : projects[index]?.name) || `Dự án ${member.projectId}` } as ProjectMember);
-      }));
+        if (byUser[key]) byUser[key].projects.push(member);
+      });
       tasks.forEach((task) => {
         const key = String(task.assigneeId ?? '');
         if (byUser[key]) byUser[key].tasks.push(task);
@@ -177,7 +186,7 @@ export const MembersWorkload: React.FC = () => {
       if (active) setPerformanceError(error instanceof Error ? error.message : 'Không tải được dữ liệu theo dõi hiệu suất.');
     }).finally(() => { if (active) setPerformanceLoading(false); });
     return () => { active = false; };
-  }, [activeSection, currentUser.role, users]);
+  }, [activeSection, canViewPerformance, currentUser.role, users]);
 
   const openCreate = () => {
     setEditingUser(null);
@@ -246,7 +255,7 @@ export const MembersWorkload: React.FC = () => {
           message: needsConfirmation ? pausedMessage : statusChanged && form.status !== 'ACTIVE' ? 'Nhân viên sẽ không thể đăng nhập.' : role !== form.systemRole ? 'Quyền truy cập của tài khoản sẽ thay đổi.' : capacityChanged ? 'Giới hạn mới áp dụng khi tính mức tải và cảnh báo giao việc. Các công việc đã giao được giữ nguyên.' : undefined,
           action: needsConfirmation ? 'Xác nhận' : 'Lưu thay đổi',
         })) return;
-        const saved = await userApi.updateUser(editingUser.id, {
+        const saved = await userApi.updateUser(editingUser.id, activeSection === 'performance' ? { capacityUnits: capacity } : {
           capacityUnits: capacityChanged ? capacity : undefined,
           fullName: form.fullName,
           email: form.email,
@@ -325,7 +334,7 @@ export const MembersWorkload: React.FC = () => {
           Thêm nhân sự
         </button>
       )}
-      {(isAdmin() || currentUser.role === 'MANAGER') && <button type="button" role="tab" aria-selected={activeSection === 'performance'} onClick={() => setActiveSection('performance')} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${activeSection === 'performance' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}><BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />Theo dõi hiệu suất</button>}
+      {canViewPerformance && <button type="button" role="tab" aria-selected={activeSection === 'performance'} onClick={() => setActiveSection('performance')} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${activeSection === 'performance' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}><BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />Theo dõi hiệu suất</button>}
       {canManagePermissions && (
         <button
           type="button"
@@ -344,6 +353,13 @@ export const MembersWorkload: React.FC = () => {
 
   const accountDialogRef = useDialog<HTMLFormElement>(isFormOpen && activeSection !== 'create', () => setIsFormOpen(false));
 
+  const capacityField = editingUser && canEditCapacity && <label className="text-xs text-slate-500">Giới hạn tải (đơn vị)
+    <input type="number" min={1} max={2147483647} step={1} required disabled={editingUser.capacityUnits == null || staffSaving}
+      value={form.capacityUnits} onChange={event => setForm({ ...form, capacityUnits: event.target.value })}
+      className="mt-1 w-full rounded-xl border px-3 py-2 text-slate-800 disabled:bg-slate-100" />
+    <span className="mt-1 block text-[10px]">{editingUser.capacityUnits == null ? 'Máy chủ chưa trả giới hạn tải.' : 'Thấp 1 · Trung bình 2 · Cao 4'}</span>
+  </label>;
+
   if (activeSection === 'permissions' && canManagePermissions) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
@@ -355,9 +371,37 @@ export const MembersWorkload: React.FC = () => {
 
   if (activeSection === 'approvals' && canReviewProfiles) return <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">{sectionTabs}<ProfileApprovalBoard targetRequestId={notificationTarget?.profileRequestId} /></div>;
 
-  if (activeSection === 'performance' && (isAdmin() || currentUser.role === 'MANAGER')) {
-    const toggleGroup = (key: string) => setExpandedTaskGroups((current) => ({ ...current, [key]: !current[key] }));
-    const performanceProjects = Array.from(new Map(Object.values(performance).flatMap((row) => row.projects.map((project) => [String(project.projectId), { id: project.projectId, name: (project as ProjectMember & { projectName?: string }).projectName || `Dự án ${project.projectId}` }] as const))).values());
+  if (activeSection === 'performance' && canViewPerformance) {
+    const toggleGroup = (key: string) => {
+      const userId = key.split(':')[0];
+      if (!expandedPerformance[userId]) setExpandedPerformance(current => ({ ...current, [userId]: true }));
+      setExpandedTaskGroups(current => ({ ...current, [key]: !expandedPerformance[userId] || !current[key] }));
+    };
+    const capacityDialog = isFormOpen && editingUser && canEditCapacity && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+        onMouseDown={event => { if (event.target === event.currentTarget && !staffSaving) setIsFormOpen(false); }}>
+        <form ref={accountDialogRef} role="dialog" aria-modal="true" aria-label="Chỉnh giới hạn tải"
+          onSubmit={submit} className="popup-panel w-full max-w-sm gap-4 rounded-3xl bg-white p-5 shadow-xl">
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">Chỉnh giới hạn tải</h3>
+            <p className="mt-1 text-xs text-slate-600">{editingUser.full_name || editingUser.name}</p>
+          </div>
+          <p className="rounded-xl bg-blue-50 p-3 text-xs text-blue-800">
+            Tổng tải trên tất cả dự án <b>{calculateLoad(performance[String(editingUser.id)]?.tasks ?? [])}/{editingUser.capacityUnits} đơn vị</b>
+          </p>
+          {capacityField}
+          {staffError && <p role="alert" className="text-xs text-red-700">{staffError}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={staffSaving} onClick={() => setIsFormOpen(false)}
+              className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold">Hủy</button>
+            <button type="submit" disabled={staffSaving} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white">Lưu</button>
+          </div>
+        </form>
+      </div>
+    );
+    const performanceProjects = Array.from(new Map(Object.values(performance).flatMap((row) =>
+      row.projects.map(project => [String(project.projectId), { id: project.projectId, name: project.projectName }] as const)
+    )).values());
     const inScope = (row: EmployeePerformance): EmployeePerformance => performanceProjectFilter === 'ALL'
       ? row
       : {
@@ -374,7 +418,15 @@ export const MembersWorkload: React.FC = () => {
     });
     const taskStateLabel = (task: PerformanceTask) => task.status === 'CANCELLED' ? 'Đã hủy' : task.status === 'DONE' ? 'Đã hoàn thành' : task.status === 'IN_PROGRESS' || task.status === 'REVIEW' ? 'Đang làm' : 'Đã giao';
     const taskStateClasses = (task: PerformanceTask) => task.status === 'DONE' ? 'bg-emerald-50 text-emerald-700' : task.status === 'IN_PROGRESS' || task.status === 'REVIEW' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600';
-    return <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">{sectionTabs}<section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h2 className="text-sm font-bold text-slate-800">Theo dõi hiệu suất</h2></div><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">{performanceUsers.length} / {users.length} nhân sự</span></div><div className="grid grid-cols-1 gap-2 border-b border-slate-100 px-5 py-3 sm:grid-cols-2 xl:grid-cols-4"><label className="relative"><Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400"/><input value={performanceNameFilter} onChange={(event) => setPerformanceNameFilter(event.target.value)} placeholder="Tìm theo tên nhân viên..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs"/></label><select aria-label="Lọc theo phòng ban" value={performanceDepartmentFilter} onChange={(event) => setPerformanceDepartmentFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Tất cả phòng ban</option>{visibleDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select><select aria-label="Lọc theo dự án" value={performanceProjectFilter} onChange={(event) => { setPerformanceProjectFilter(event.target.value); setSelectedPerformanceProject({}); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Tất cả dự án</option>{performanceProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><select aria-label="Lọc theo độ tải" value={performanceLoadFilter} onChange={(event) => setPerformanceLoadFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Mọi mức tải</option><option value="FREE">Rảnh</option><option value="STABLE">Ổn định</option><option value="NEAR">Gần ngưỡng</option><option value="OVER">Quá tải</option></select></div>{performanceError && <div role="alert" className="m-4 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{performanceError}</div>}{performanceLoading ? <div className="py-16 text-center text-xs text-slate-400"><LoaderCircle className="mx-auto mb-2 h-5 w-5 animate-spin"/>Đang tải dữ liệu từ hệ thống...</div> : <div className="bounded-list-region"><table className="w-full min-w-[850px] text-left text-xs"><thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-400"><tr><th className="px-5 py-3 font-semibold">Nhân viên</th><th className="px-4 py-3 font-semibold">Phòng ban</th><th className="px-4 py-3 font-semibold">Dự án tham gia</th><th className="px-4 py-3 font-semibold">Công việc được giao</th><th className="px-4 py-3 font-semibold">Độ tải nhân viên</th></tr></thead><tbody className="divide-y divide-slate-100">{performanceUsers.map((user) => { const row = inScope(performance[String(user.id)] || { projects: [], tasks: [] }); const activeTasks = row.tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED'); const inProgress = row.tasks.filter((task) => task.status === 'IN_PROGRESS' || task.status === 'REVIEW'); const completed = row.tasks.filter((task) => task.status === 'DONE'); const overdue = row.tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && (task.overdueDays || 0) > 0); const workloadUnits = calculateLoad(activeTasks); const level = loadLevel(workloadUnits, user.capacityUnits); const isOpen = !!expandedPerformance[String(user.id)]; const selectedProjectId = selectedPerformanceProject[String(user.id)] || ''; const selectedTasks = selectedProjectId ? row.tasks.filter((task) => String(task.projectId) === selectedProjectId) : row.tasks; const selectedInProgress = selectedTasks.filter((task) => task.status === 'IN_PROGRESS' || task.status === 'REVIEW'); const selectedCompleted = selectedTasks.filter((task) => task.status === 'DONE'); const selectedOverdue = selectedTasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && (task.overdueDays || 0) > 0); const groups: Array<[string, string, PerformanceTask[]]> = [['assigned', 'Đang mở', selectedTasks.filter(task => task.status !== 'DONE' && task.status !== 'CANCELLED')], ['inprogress', 'Đang làm', selectedInProgress], ['completed', 'Đã hoàn thành', selectedCompleted], ['overdue', 'Quá hạn', selectedOverdue]]; return <React.Fragment key={user.id}><tr {...rowAction(`${isOpen ? "Thu gọn" : "Mở rộng"} hiệu suất ${user.name}`, () => setExpandedPerformance(current => ({ ...current, [String(user.id)]: !current[String(user.id)] })))} className="cursor-pointer focus-visible:outline-blue-500 align-top hover:bg-slate-50/70"><td className="px-5 py-4"><div className="flex items-center gap-2.5"><button type="button" aria-label={`${isOpen ? 'Thu gọn' : 'Mở rộng'} ${user.name}`} onClick={() => setExpandedPerformance((current) => ({ ...current, [String(user.id)]: !current[String(user.id)] }))} className="rounded-lg p-1 text-slate-400 hover:bg-blue-50 hover:text-blue-600">{isOpen ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}</button><UserAvatar id={user.id} name={user.full_name || user.name} className="h-8 w-8 bg-blue-100 text-[10px] text-blue-700"/><span><b className="block text-xs text-slate-800">{user.full_name || user.name}</b><span className="text-[10px] text-slate-400">{user.email}</span></span></div></td><td className="px-4 py-4 text-slate-500">{user.role !== 'ADMIN' && (user.departmentName || user.department_name || 'Chưa có phòng ban')}</td><td className="px-4 py-4"><button type="button" onClick={() => setExpandedPerformance((current) => ({ ...current, [String(user.id)]: !current[String(user.id)] }))} className="rounded-full bg-indigo-50 px-3 py-1.5 font-bold text-indigo-700 hover:bg-indigo-100">{row.projects.length} dự án</button></td><td className="px-4 py-4"><div className="flex flex-wrap gap-1.5"><button type="button" title="Công việc chưa hoàn thành" onClick={() => toggleGroup(`${user.id}:assigned`)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700"><span aria-hidden="true">◷</span>{activeTasks.length}<span className="font-medium text-slate-500">mở</span></button><button type="button" title="Công việc đang làm" onClick={() => toggleGroup(`${user.id}:inprogress`)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-bold text-blue-700"><span aria-hidden="true">↗</span>{inProgress.length}<span className="font-medium">làm</span></button><button type="button" title="Công việc hoàn thành" onClick={() => toggleGroup(`${user.id}:completed`)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 font-bold text-emerald-700"><span aria-hidden="true">✓</span>{completed.length}<span className="font-medium">xong</span></button><button type="button" title="Công việc quá hạn" onClick={() => toggleGroup(`${user.id}:overdue`)} className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold ${overdue.length ? 'bg-red-100 text-red-700' : 'bg-slate-50 text-slate-400'}`}><span aria-hidden="true">!</span>{overdue.length}<span className="font-medium">trễ</span></button></div></td><td className="px-4 py-4"><div className="w-36"><div className="mb-1 flex justify-between text-[10px]"><span className="font-semibold text-slate-600">{loadLabels[level]}</span><span className="text-slate-500">{workloadUnits}/{user.capacityUnits ?? '—'}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${level === 'OVER' ? 'bg-red-500' : level === 'NEAR' ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${user.capacityUnits ? Math.min(workloadUnits / user.capacityUnits * 100, 100) : 0}%` }}/></div><span className="text-[9px] text-slate-400">C 4 · TB 2 · T 1 / công việc</span></div></td></tr>{isOpen && <tr className="bg-slate-50/70"><td colSpan={5} className="px-5 pb-4 pt-1"><div className="grid gap-3 lg:grid-cols-2"><div className="rounded-2xl border border-slate-100 bg-white p-4"><h3 className="text-xs font-bold text-slate-800">Dự án đang tham gia <span className="ml-1 text-slate-400">({row.projects.length})</span></h3><div className="mt-3 space-y-2">{row.projects.map((project) => <button type="button" key={project.projectId} aria-pressed={selectedProjectId === String(project.projectId)} onClick={() => setSelectedPerformanceProject((current) => ({ ...current, [String(user.id)]: selectedProjectId === String(project.projectId) ? "" : String(project.projectId) }))} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left transition ${selectedProjectId === String(project.projectId) ? "border-blue-200 bg-blue-50" : "border-transparent bg-slate-50 hover:border-blue-100 hover:bg-blue-50/50"}`}><div><b className="block text-[11px] text-slate-700">{(project as ProjectMember & {projectName?: string}).projectName}</b><span className="text-[10px] text-slate-400">{displayLabel(project.projectRole)}</span></div><span className="text-[10px] text-slate-500">{row.tasks.filter((task) => String(task.projectId) === String(project.projectId)).length} công việc</span></button>)}{!row.projects.length && <p className="text-[11px] text-slate-400">Chưa tham gia dự án nào.</p>}</div></div><div className="rounded-2xl border border-slate-100 bg-white p-4"><h3 className="text-xs font-bold text-slate-800">Chi tiết nhiệm vụ{selectedProjectId && <span className="ml-1 font-medium text-blue-600">· {(row.projects.find((project) => String(project.projectId) === selectedProjectId) as (ProjectMember & { projectName?: string }) | undefined)?.projectName}</span>}</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{groups.map(([key,label,items]) => <div key={key} className="rounded-xl border border-slate-100"><button type="button" onClick={() => toggleGroup(`${user.id}:${key}`)} className="flex w-full items-center justify-between px-3 py-2 text-left"><span className="text-[10px] font-semibold text-slate-600">{label}</span><span className="flex items-center gap-1.5"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{items.length}</span><ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition ${expandedTaskGroups[`${user.id}:${key}`] ? 'rotate-180' : ''}`}/></span></button>{expandedTaskGroups[`${user.id}:${key}`] && <div className="max-h-48 space-y-1 overflow-y-auto border-t border-slate-100 p-2">{items.map((task) => <div key={task.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-2"><span className="min-w-0"><b className="block truncate text-[10px] text-slate-700">{task.title}</b><span className="text-[9px] text-slate-400">{task.projectName || 'Dự án'}</span></span><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${taskStateClasses(task)}`}>{taskStateLabel(task)}</span></div>)}{!items.length && <p className="px-1 py-2 text-[10px] text-slate-400">Không có công việc trong nhóm này.</p>}</div>}</div>)}</div></div></div></td></tr>}</React.Fragment>;})}{!performanceUsers.length && <tr><td colSpan={5} className="px-5 py-12 text-center text-xs text-slate-400">Chưa có nhân sự.</td></tr>}</tbody></table></div>}</section></div>;
+    return <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">{sectionTabs}<section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h2 className="text-sm font-bold text-slate-800">Theo dõi hiệu suất</h2></div><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">{performanceUsers.length} / {users.length} nhân sự</span></div><div className="grid grid-cols-1 gap-2 border-b border-slate-100 px-5 py-3 sm:grid-cols-2 xl:grid-cols-4"><label className="relative"><Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400"/><input value={performanceNameFilter} onChange={(event) => setPerformanceNameFilter(event.target.value)} placeholder="Tìm theo tên nhân viên..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs"/></label><select aria-label="Lọc theo phòng ban" value={performanceDepartmentFilter} onChange={(event) => setPerformanceDepartmentFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Tất cả phòng ban</option>{visibleDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select><select aria-label="Lọc theo dự án" value={performanceProjectFilter} onChange={(event) => { setPerformanceProjectFilter(event.target.value); setSelectedPerformanceProject({}); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Tất cả dự án</option>{performanceProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><select aria-label="Lọc theo độ tải" value={performanceLoadFilter} onChange={(event) => setPerformanceLoadFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><option value="ALL">Mọi mức tải</option><option value="FREE">Rảnh</option><option value="STABLE">Ổn định</option><option value="NEAR">Gần ngưỡng</option><option value="OVER">Quá tải</option></select></div>{performanceError ? <div role="alert" className="m-4 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{performanceError}</div> : performanceLoading ? <div className="py-16 text-center text-xs text-slate-400"><LoaderCircle className="mx-auto mb-2 h-5 w-5 animate-spin"/>Đang tải dữ liệu từ hệ thống...</div> : <div className="bounded-list-region"><table className="w-full min-w-[850px] text-left text-xs"><thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-400"><tr><th className="px-5 py-3 font-semibold">Nhân viên</th><th className="px-4 py-3 font-semibold">Phòng ban</th><th className="px-4 py-3 font-semibold">Dự án tham gia</th><th className="px-4 py-3 font-semibold">Công việc được giao</th><th className="px-4 py-3 font-semibold">Độ tải nhân viên</th></tr></thead><tbody className="divide-y divide-slate-100">{performanceUsers.map((user) => { const row = inScope(performance[String(user.id)] || { projects: [], tasks: [] }); const activeTasks = row.tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED'); const inProgress = row.tasks.filter((task) => task.status === 'IN_PROGRESS' || task.status === 'REVIEW'); const completed = row.tasks.filter((task) => task.status === 'DONE'); const overdue = row.tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && (task.overdueDays || 0) > 0); const workloadUnits = calculateLoad(activeTasks); const level = loadLevel(workloadUnits, user.capacityUnits); const isOpen = !!expandedPerformance[String(user.id)]; const selectedProjectId = selectedPerformanceProject[String(user.id)] || ''; const selectedTasks = selectedProjectId ? row.tasks.filter((task) => String(task.projectId) === selectedProjectId) : row.tasks; const selectedInProgress = selectedTasks.filter((task) => task.status === 'IN_PROGRESS' || task.status === 'REVIEW'); const selectedCompleted = selectedTasks.filter((task) => task.status === 'DONE'); const selectedOverdue = selectedTasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && (task.overdueDays || 0) > 0); const groups: Array<[string, string, PerformanceTask[]]> = [['assigned', 'Đang mở', selectedTasks.filter(task => task.status !== 'DONE' && task.status !== 'CANCELLED')], ['inprogress', 'Đang làm', selectedInProgress], ['completed', 'Đã hoàn thành', selectedCompleted], ['overdue', 'Quá hạn', selectedOverdue]]; return <React.Fragment key={user.id}><tr {...rowAction(`${isOpen ? "Thu gọn" : "Mở rộng"} hiệu suất ${user.name}`, () => setExpandedPerformance(current => ({ ...current, [String(user.id)]: !current[String(user.id)] })))} className="cursor-pointer focus-visible:outline-blue-500 align-top hover:bg-slate-50/70"><td className="px-5 py-4"><div className="flex items-center gap-2.5"><button type="button" aria-label={`${isOpen ? 'Thu gọn' : 'Mở rộng'} ${user.name}`} onClick={() => setExpandedPerformance((current) => ({ ...current, [String(user.id)]: !current[String(user.id)] }))} className="rounded-lg p-1 text-slate-400 hover:bg-blue-50 hover:text-blue-600">{isOpen ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}</button><UserAvatar id={user.id} name={user.full_name || user.name} className="h-8 w-8 bg-blue-100 text-[10px] text-blue-700"/><span><b className="block text-xs text-slate-800">{user.full_name || user.name}</b><span className="text-[10px] text-slate-400">{user.email}</span></span></div></td><td className="px-4 py-4 text-slate-500">{user.role !== 'ADMIN' && (user.departmentName || user.department_name || 'Chưa có phòng ban')}</td><td className="px-4 py-4"><button type="button" onClick={() => setExpandedPerformance((current) => ({ ...current, [String(user.id)]: !current[String(user.id)] }))} className="rounded-full bg-indigo-50 px-3 py-1.5 font-bold text-indigo-700 hover:bg-indigo-100">{row.projects.length} dự án</button></td><td className="px-4 py-4"><div className="flex flex-wrap gap-1.5"><button type="button" title="Công việc chưa hoàn thành" onClick={() => toggleGroup(`${user.id}:assigned`)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700"><span aria-hidden="true">◷</span>{activeTasks.length}<span className="font-medium text-slate-500">mở</span></button><button type="button" title="Công việc đang làm" onClick={() => toggleGroup(`${user.id}:inprogress`)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-bold text-blue-700"><span aria-hidden="true">↗</span>{inProgress.length}<span className="font-medium">làm</span></button><button type="button" title="Công việc hoàn thành" onClick={() => toggleGroup(`${user.id}:completed`)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 font-bold text-emerald-700"><span aria-hidden="true">✓</span>{completed.length}<span className="font-medium">xong</span></button><button type="button" title="Công việc quá hạn" onClick={() => toggleGroup(`${user.id}:overdue`)} className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold ${overdue.length ? 'bg-red-100 text-red-700' : 'bg-slate-50 text-slate-400'}`}><span aria-hidden="true">!</span>{overdue.length}<span className="font-medium">trễ</span></button></div></td><td className="px-4 py-4"><div className="w-36"><div className="mb-1 flex justify-between text-[10px]"><span className="font-semibold text-slate-600">{loadLabels[level]}</span><span className="text-slate-500">{workloadUnits}/{user.capacityUnits ?? '—'}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${level === 'OVER' ? 'bg-red-500' : level === 'NEAR' ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${user.capacityUnits ? Math.min(workloadUnits / user.capacityUnits * 100, 100) : 0}%` }}/></div><span className="text-[9px] text-slate-400">C 4 · TB 2 · T 1 / công việc</span>
+        {isHrHead && user.role !== 'ADMIN' && user.capacityUnits != null && (
+          <button type="button" aria-label={`Chỉnh giới hạn tải của ${user.name}`}
+            onClick={() => openEdit(user)}
+            className="mt-1.5 flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">
+            <Edit2 className="h-3 w-3" aria-hidden="true" />Chỉnh giới hạn
+          </button>
+        )}
+      </div></td></tr>{isOpen && <tr className="bg-slate-50/70"><td colSpan={5} className="px-5 pb-4 pt-1"><div className="grid gap-3 lg:grid-cols-2"><div className="rounded-2xl border border-slate-100 bg-white p-4"><h3 className="text-xs font-bold text-slate-800">Dự án đang tham gia <span className="ml-1 text-slate-400">({row.projects.length})</span></h3><div className="mt-3 space-y-2">{row.projects.map((project) => <button type="button" key={project.projectId} aria-pressed={selectedProjectId === String(project.projectId)} onClick={() => setSelectedPerformanceProject((current) => ({ ...current, [String(user.id)]: selectedProjectId === String(project.projectId) ? "" : String(project.projectId) }))} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left transition ${selectedProjectId === String(project.projectId) ? "border-blue-200 bg-blue-50" : "border-transparent bg-slate-50 hover:border-blue-100 hover:bg-blue-50/50"}`}><div><b className="block text-[11px] text-slate-700">{project.projectName}</b><span className="text-[10px] text-slate-400">{displayLabel(project.projectRole)}</span></div><span className="text-[10px] text-slate-500">{row.tasks.filter((task) => String(task.projectId) === String(project.projectId)).length} công việc</span></button>)}{!row.projects.length && <p className="text-[11px] text-slate-400">Chưa tham gia dự án nào.</p>}</div></div><div className="rounded-2xl border border-slate-100 bg-white p-4"><h3 className="text-xs font-bold text-slate-800">Chi tiết nhiệm vụ{selectedProjectId && <span className="ml-1 font-medium text-blue-600">· {row.projects.find(project => String(project.projectId) === selectedProjectId)?.projectName}</span>}</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{groups.map(([key,label,items]) => <div key={key} className="rounded-xl border border-slate-100"><button type="button" onClick={() => toggleGroup(`${user.id}:${key}`)} className="flex w-full items-center justify-between px-3 py-2 text-left"><span className="text-[10px] font-semibold text-slate-600">{label}</span><span className="flex items-center gap-1.5"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{items.length}</span><ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition ${expandedTaskGroups[`${user.id}:${key}`] ? 'rotate-180' : ''}`}/></span></button>{expandedTaskGroups[`${user.id}:${key}`] && <div className="max-h-48 space-y-1 overflow-y-auto border-t border-slate-100 p-2">{items.map((task) => <div key={task.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-2"><span className="min-w-0"><b className="block truncate text-[10px] text-slate-700">{task.title}</b><span className="text-[9px] text-slate-400">{task.projectName || 'Dự án'}</span></span><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${taskStateClasses(task)}`}>{taskStateLabel(task)}</span></div>)}{!items.length && <p className="px-1 py-2 text-[10px] text-slate-400">Không có công việc trong nhóm này.</p>}</div>}</div>)}</div></div></div></td></tr>}</React.Fragment>;})}{!performanceUsers.length && <tr><td colSpan={5} className="px-5 py-12 text-center text-xs text-slate-400">Chưa có nhân sự.</td></tr>}</tbody></table></div>}</section>{capacityDialog}</div>;
   }
 
   return (
@@ -483,12 +535,7 @@ export const MembersWorkload: React.FC = () => {
                 </select>
               </label>}
               {editingUser && !adminAccount && canManagePermissions && (editingHead || transferBlock) && <p className="col-span-full text-xs text-amber-700">{editingHead ? 'Cần miễn nhiệm trưởng phòng trước khi điều chuyển.' : transferBlock}</p>}
-              {editingUser && canEditCapacity && <label className="text-xs text-slate-500">Giới hạn tải (đơn vị)
-                <input type="number" min={1} max={2147483647} step={1} required disabled={editingUser.capacityUnits == null || staffSaving}
-                  value={form.capacityUnits} onChange={event => setForm({ ...form, capacityUnits: event.target.value })}
-                  className="mt-1 w-full rounded-xl border px-3 py-2 text-slate-800 disabled:bg-slate-100" />
-                <span className="mt-1 block text-[10px]">{editingUser.capacityUnits == null ? 'Máy chủ chưa trả giới hạn tải.' : 'Thấp 1 · Trung bình 2 · Cao 4'}</span>
-              </label>}
+              {capacityField}
               <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!departmentAccess || editingHead || !canManagePermissions || leavingHr || (inHr && form.systemRole === 'HR')} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500">{(!inHr || form.systemRole === 'EMPLOYEE') && <option value="EMPLOYEE">Nhân viên</option>}{canManagePermissions && (!inHr || form.systemRole === 'MANAGER') && <option value="MANAGER">Quản lý</option>}{(inHr || form.systemRole === 'HR') && <option value="HR">Nhân sự (HR)</option>}{isAdmin() && !inHr && !leavingHr && <option value="ADMIN">Admin</option>}</select></label>
               <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select disabled={editingHead || !canManagePermissions} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
             </div>

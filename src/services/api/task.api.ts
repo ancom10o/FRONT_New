@@ -5,7 +5,7 @@ import { TaskFormData } from '../../schema/task.schema';
 import { ReassignFormData } from '../../schema/reassign.schema';
 import { userApi } from './user.api';
 
-interface BackendTask {
+export interface BackendTask {
   id: number;
   projectId: number;
   project_id?: number;
@@ -37,7 +37,7 @@ interface BackendTask {
 
 import { dayDifference, isOpenTask } from '../../features/dashboard/metrics';
 
-const mapTask = (task: BackendTask): Task => {
+export const mapTask = (task: BackendTask): Task => {
   const priority = (task.priority || 'MEDIUM') as Task['priority'];
   const status = ((task.status || 'TODO') === 'COMPLETED' ? 'DONE' : task.status || 'TODO') as TaskStatus;
   const rawTaskType = task.taskType || task.type;

@@ -1,9 +1,19 @@
 import { finiteNumber } from '../../components/common/displayLabel';
 import { apiClient, ApiResponse, unwrapResponse } from './client';
 import { HRScorecardRecord, Task } from '../../types';
-import { taskApi } from './task.api';
+import { mapTask, taskApi, type BackendTask } from './task.api';
+import type { ProjectMember } from './project-member.api';
+
+export type WorkloadMembership = Pick<ProjectMember, 'projectId' | 'userId' | 'projectRole'> & { projectName: string };
+type StaffWorkloadResponse = { memberships: WorkloadMembership[]; tasks: BackendTask[] };
 
 export const hrApi = {
+  getWorkloads: async () => {
+    const response = await apiClient.get<ApiResponse<StaffWorkloadResponse>>('/hr/workloads');
+    const { memberships, tasks } = unwrapResponse(response.data);
+    return { memberships, tasks: tasks.map(mapTask) };
+  },
+
   getScorecards: async (): Promise<HRScorecardRecord[]> => {
     const response = await apiClient.get<ApiResponse<HRScorecardRecord[]> | HRScorecardRecord[]>('/hr/scorecards');
     const payload = response.data;
