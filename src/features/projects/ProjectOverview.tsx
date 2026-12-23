@@ -61,7 +61,7 @@ const actionLabels: Record<string, string> = {
   TASK_ASSIGNED: 'phân công công việc', TASK_DELETED: 'xóa công việc', REVIEW_SUBMITTED: 'gửi công việc duyệt',
   REVIEW_APPROVED: 'phê duyệt công việc', REVIEW_REJECTED: 'yêu cầu làm lại công việc',
   CHECKLIST_UPDATED: 'cập nhật checklist', CHECKLIST_ITEM_ADDED: 'thêm checklist', CHECKLIST_ITEM_REMOVED: 'xóa checklist',
-  TASK_FOLLOWER_ADDED: 'thêm người theo dõi', TASK_FOLLOWER_REMOVED: 'gỡ người theo dõi', EVIDENCE_UPLOADED: 'tải lên minh chứng',
+  EVIDENCE_UPLOADED: 'tải lên minh chứng',
 };
 
 const dateTimeVi = (value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN') : 'Chưa có ngày';
@@ -88,7 +88,7 @@ export const ProjectOverview: React.FC<Props> = (props) => {
   const progress = completionPercent(counts.DONE, tasks.length, counts.CANCELLED);
   const overdue = tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && !!task.deadline && String(task.deadline).slice(0, 10) < today).sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
   const upcoming = tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && !!task.deadline && String(task.deadline).slice(0, 10) >= today && dayDifference(task.deadline, today) <= 7).sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
-  const activity = projectActivity.slice(0, 6);
+  const activity = projectActivity.filter(item => !/^(TASK_)?FOLLOWER_(ADDED|REMOVED)$/.test(item.action)).slice(0, 6);
   const leader = members.find((member) => Number(member.userId) === Number(project.leader_id ?? project.pmId));
   const projectManagers = members.filter((member) => member.projectRole === 'PROJECT_MANAGER' && Number(member.userId) !== Number(project.leader_id ?? project.pmId));
   const ordinaryMembers = members.filter((member) => member.projectRole !== 'PROJECT_MANAGER' && Number(member.userId) !== Number(project.leader_id ?? project.pmId));

@@ -240,7 +240,7 @@ export const TaskList: React.FC = () => {
                   {hasAnyAction && (
                     <td className="py-3 text-center">
                       <div className="flex items-center justify-center gap-1 opacity-80 group-hover:opacity-100">
-                        <button type="button" onClick={() => setDetailTask(t)} title="Việc cần kiểm tra, người theo dõi và phê duyệt" className="p-1 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg"><Eye className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => setDetailTask(t)} title="Chi tiết và phê duyệt công việc" className="p-1 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg"><Eye className="w-3.5 h-3.5" /></button>
                         {isProjectOperator(t) && (currentUser.role === 'ADMIN' || (t.status !== 'DONE' && t.status !== 'REVIEW')) && (
                           <button
                             onClick={() => handleOpenEdit(t)}
