@@ -9,7 +9,8 @@ import { userApi } from '../../services/api/user.api';
 import { projectApi } from '../../services/api/project.api';
 import { projectMemberApi } from '../../services/api/project-member.api';
 import { useAuthStore } from '../../store/auth.store';
-import { Project, User } from '../../types';
+import { departmentApi } from '../../services/api/department.api';
+import { Department, Project, User } from '../../types';
 
 type Member = { userId: number; fullName: string; email?: string; departmentName?: string; departmentApplicable?: boolean };
 
@@ -38,6 +39,7 @@ export const ComingSoonMessages: React.FC = () => {
   const setNotificationTarget = useAuthStore((state) => state.setNotificationTarget);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const senderDepartments = React.useMemo(() => {
@@ -81,6 +83,7 @@ export const ComingSoonMessages: React.FC = () => {
     const departmentId = Number(me.departmentId || me.department_id);
     if (me.role !== 'ADMIN' && departmentId) chatApi.openDepartment(departmentId).then(load).catch((e) => setError(e instanceof Error ? e.message : 'Không thể mở phòng chat phòng ban.'));
     userApi.getUsers().then(setUsers).catch(() => undefined);
+    if (me.role === 'ADMIN') departmentApi.getDepartments().then(setDepartments).catch(() => setError('Không tải được phòng ban.'));
     projectApi.getProjects().then(setProjects).catch(() => undefined);
     const timer = window.setInterval(load, 20000);
     return () => window.clearInterval(timer);
@@ -181,6 +184,10 @@ export const ComingSoonMessages: React.FC = () => {
     try { const c = await chatApi.openDirect(Number(user.id)); await load(); await choose(c); }
     catch (e) { setError(e instanceof Error ? e.message : 'Không thể tạo tin nhắn.'); }
   };
+  const openDepartment = async (id: number) => {
+    try { const c = await chatApi.openDepartment(id); await load(); await choose(c); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Không mở được nhóm phòng ban.'); }
+  };
   const group = async (project: Project) => {
     try { const c = await chatApi.openProject(Number(project.id)); await load(); await choose(c); }
     catch (e) { setError(e instanceof Error ? e.message : 'Không thể mở nhóm dự án.'); }
@@ -217,6 +224,12 @@ export const ComingSoonMessages: React.FC = () => {
   const term = query.toLowerCase().trim();
   const shown = items.filter((x) => filter === 'ALL' || x.type === filter);
   const foundUsers = users.filter((x) => String(x.id) !== String(me.id) && `${x.full_name || x.name} ${x.email}`.toLowerCase().includes(term)).slice(0, 5);
+  const availableGroups = me.role === 'ADMIN' ? [
+    ...departments.map(d => ({ key: 'd'+d.id, name: d.name, type: 'DEPARTMENT', open: () => openDepartment(Number(d.id)) })),
+    ...projects.map(p => ({ key: 'p'+p.id, name: p.name, type: 'PROJECT', open: () => group(p) })),
+  ] : [];
+  const existing = new Set(items.map(c => c.type === 'PROJECT' ? 'p'+c.projectId : 'd'+c.departmentId));
+  const unopened = availableGroups.filter(g => !existing.has(g.key) && (filter === 'ALL' || filter === g.type));
   const foundProjects = projects.filter((x) => x.name.toLowerCase().includes(term)).slice(0, 5);
   const files = messages.flatMap((m) => m.attachments.map((a) => ({ ...a, message: m })));
   const mentionQuery = selected?.type === 'PROJECT' || selected?.type === 'DEPARTMENT' ? (text.match(mentionSuffix)?.[1] ?? null) : null;
@@ -233,11 +246,18 @@ export const ComingSoonMessages: React.FC = () => {
   return <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
     <div className="grid min-h-0 flex-1 grid-rows-1 lg:grid-cols-[310px_minmax(0,1fr)]">
       <aside aria-label="Danh sách hội thoại" className={`min-h-0 min-w-0 flex-col border-r border-slate-100 bg-slate-50/70 p-4 lg:flex ${showConversationOnMobile ? 'hidden' : 'flex'}`}>
-        <div className={`grid gap-1 rounded-xl bg-slate-200 p-1 ${me.role === 'ADMIN' ? 'grid-cols-3' : 'grid-cols-[1fr_1.35fr_1fr_1fr]'}`}>{([['ALL', 'Tất cả'], ['DEPARTMENT', 'Phòng ban'], ['PROJECT', 'Dự án'], ['DIRECT', 'Riêng']] as const).filter(([id]) => id !== 'DEPARTMENT' || me.role !== 'ADMIN').map(([id, label]) => <button key={id} onClick={() => setFilter(id)} className={`rounded-lg whitespace-nowrap px-1 py-2 text-[11px] sm:text-xs font-semibold ${filter === id ? 'bg-white text-blue-700' : 'text-slate-500'}`}>{label}</button>)}</div>
+        <div className="grid grid-cols-[1fr_1.35fr_1fr_1fr] gap-1 rounded-xl bg-slate-200 p-1">{([['ALL', 'Tất cả'], ['DEPARTMENT', 'Phòng ban'], ['PROJECT', 'Dự án'], ['DIRECT', 'Riêng']] as const).map(([id, label]) => <button key={id} onClick={() => setFilter(id)} className={`rounded-lg whitespace-nowrap px-1 py-2 text-[11px] sm:text-xs font-semibold ${filter === id ? 'bg-white text-blue-700' : 'text-slate-500'}`}>{label}</button>)}</div>
         <div className="relative mt-3"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm người hoặc dự án..." className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 text-sm"/>
-          {term && <div className="absolute z-20 mt-1 max-h-[min(16rem,32dvh)] w-full overflow-y-auto overscroll-contain rounded-xl border bg-white p-1 shadow-xl"><p className="px-2 pt-1 text-xs text-slate-400">NGƯỜI DÙNG</p>{foundUsers.map((u) => <button className="flex w-full gap-2 p-2 text-left text-sm hover:bg-blue-50" key={u.id} onClick={() => void direct(u)}><UserAvatar id={u.id} name={u.full_name || u.name} className="h-7 w-7 bg-blue-100 text-blue-600"/>{u.full_name || u.name}</button>)}<p className="px-2 pt-1 text-xs text-slate-400">DỰ ÁN</p>{foundProjects.map((p) => <button className="flex w-full gap-2 p-2 text-left text-sm hover:bg-blue-50" key={p.id} onClick={() => void group(p)}><FolderKanban className="h-4 w-4 text-blue-600"/>{p.name}</button>)}</div>}
+          {term && <div className="absolute z-20 mt-1 max-h-[min(16rem,32dvh)] w-full overflow-y-auto overscroll-contain rounded-xl border bg-white p-1 shadow-xl"><p className="px-2 pt-1 text-xs text-slate-400">NGƯỜI DÙNG</p>{foundUsers.map((u) => <button className="flex w-full gap-2 p-2 text-left text-sm hover:bg-blue-50" key={u.id} onClick={() => void direct(u)}><UserAvatar id={u.id} name={u.full_name || u.name} className="h-7 w-7 bg-blue-100 text-blue-600"/>{u.full_name || u.name}</button>)}<p className="px-2 pt-1 text-xs text-slate-400">DỰ ÁN</p>{foundProjects.map((p) => <button className="flex w-full gap-2 p-2 text-left text-sm hover:bg-blue-50" key={p.id} onClick={() => void group(p)}><FolderKanban className="h-4 w-4 text-blue-600"/>{p.name}</button>)}
+          {availableGroups.filter(g => g.type === 'DEPARTMENT' && g.name.toLowerCase().includes(term)).map(g =>
+            <button key={g.key} onClick={g.open} className="flex w-full gap-2 p-2 text-left text-sm hover:bg-blue-50"><Building2 size={16}/>{g.name}</button>)}</div>}
         </div>
-        <div className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">{shown.map((c) => <button key={c.id} onClick={() => void choose(c)} className={`flex w-full items-center gap-3 rounded-xl p-3 text-left ${selected?.id === c.id ? 'bg-blue-600 text-white' : 'hover:bg-white'}`}>{c.type === 'DIRECT' ? <UserAvatar id={c.peerUserId} name={c.title} className="h-8 w-8 bg-blue-100 text-sm text-blue-600"/> : <div className="rounded-xl bg-blue-100 p-2 text-blue-600">{c.type === 'PROJECT' ? <FolderKanban className="h-4 w-4"/> : <Building2 className="h-4 w-4"/>}</div>}<span className="min-w-0 flex-1"><b className="block truncate text-sm">{c.title}</b><small className="text-xs opacity-70">{c.type === 'PROJECT' ? 'Nhóm dự án' : c.type === 'DEPARTMENT' ? 'Nhóm phòng ban' : c.subtitle}</small></span>{c.unreadCount > 0 && <span className="h-2.5 w-2.5 rounded-full bg-rose-500"/>}</button>)}</div>
+        <div className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">{shown.map((c) => <button key={c.id} onClick={() => void choose(c)} className={`flex w-full items-center gap-3 rounded-xl p-3 text-left ${selected?.id === c.id ? 'bg-blue-600 text-white' : 'hover:bg-white'}`}>{c.type === 'DIRECT' ? <UserAvatar id={c.peerUserId} name={c.title} className="h-8 w-8 bg-blue-100 text-sm text-blue-600"/> : <div className="rounded-xl bg-blue-100 p-2 text-blue-600">{c.type === 'PROJECT' ? <FolderKanban className="h-4 w-4"/> : <Building2 className="h-4 w-4"/>}</div>}<span className="min-w-0 flex-1"><b className="block truncate text-sm">{c.title}</b><small className="text-xs opacity-70">{c.type === 'PROJECT' ? 'Nhóm dự án' : c.type === 'DEPARTMENT' ? 'Nhóm phòng ban' : c.subtitle}</small></span>{c.unreadCount > 0 && <span className="h-2.5 w-2.5 rounded-full bg-rose-500"/>}</button>)}
+          {unopened.map(g => <button key={g.key} onClick={g.open} className="flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-white">
+            <span className="rounded-xl bg-blue-100 p-2 text-blue-600">{g.type === 'PROJECT' ? <FolderKanban size={16}/> : <Building2 size={16}/>}</span>
+            <span className="min-w-0"><b className="block truncate text-sm">{g.name}</b><small>{g.type === 'PROJECT' ? 'Nhóm dự án' : 'Nhóm phòng ban'}</small></span>
+          </button>)}
+        </div>
       </aside>
       <div className={`min-h-0 min-w-0 flex-col lg:flex ${showConversationOnMobile ? 'flex' : 'hidden'}`}>{selected ? <>
         <header className="flex shrink-0 items-center justify-between gap-2 border-b p-3 sm:p-5">
