@@ -109,6 +109,14 @@ const toBackendTask = (data: TaskUpdateData) => ({
   progressPercent: data.progressPercent,
 });
 
+export interface AssigneeCapacity {
+  currentLoadUnits: number;
+  addedLoadUnits: number;
+  capacityUnits: number;
+  exceedsCapacity: boolean;
+  message: string;
+}
+
 export const taskApi = {
   remindAssignee: async (id: Task['id'], expectedAssigneeId: Task['assigneeId']) => {
     const response = await apiClient.post<ApiResponse<string>>(`/tasks/${id}/reminder`, null, {
@@ -126,8 +134,8 @@ export const taskApi = {
   },
   getMyTasks: async (): Promise<Task[]> => (await getAllPages<BackendTask>('/tasks/my-tasks')).map(mapTask),
 
-  checkAssigneeCapacity: async (assigneeId: number, workload: NonNullable<TaskFormData['workload']>, excludeTaskId?: number | string): Promise<{ exceedsCapacity: boolean; message: string }> => {
-    const response = await apiClient.get<ApiResponse<{ exceedsCapacity: boolean; message: string }>>('/tasks/capacity-check', {
+  checkAssigneeCapacity: async (assigneeId: number, workload: NonNullable<TaskFormData['workload']>, excludeTaskId?: number | string): Promise<AssigneeCapacity> => {
+    const response = await apiClient.get<ApiResponse<AssigneeCapacity>>('/tasks/capacity-check', {
       params: { assigneeId, workload, excludeTaskId },
     });
     return unwrapResponse(response.data);

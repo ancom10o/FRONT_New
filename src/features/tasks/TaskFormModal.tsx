@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Info, Loader2, Search, Sparkles, X } from 'lucide-react';
 import { taskSchema, TaskFormData } from '../../schema/task.schema';
 import { Project, Task } from '../../types';
-import { taskApi } from '../../services/api/task.api';
+import { taskApi, type AssigneeCapacity } from '../../services/api/task.api';
 import { projectApi } from '../../services/api/project.api';
 import { isFinishedProject } from './projectStatus';
 import { projectMemberApi, ProjectMember } from '../../services/api/project-member.api';
@@ -18,6 +18,32 @@ const today = () => {
   const now = new Date();
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
 };
+
+function CapacityPreview({ userId, workload, taskId }: {
+  userId: number;
+  workload: NonNullable<TaskFormData['workload']>;
+  taskId?: Task['id'];
+}) {
+  const [capacity, setCapacity] = useState<AssigneeCapacity | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    taskApi.checkAssigneeCapacity(userId, workload, taskId)
+      .then(result => { if (active) setCapacity(result); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [userId, workload, taskId]);
+
+  if (!capacity) return <span role="status" className="mt-1 block text-[11px] text-slate-600">
+    {failed ? 'Chưa lấy được tải dự kiến. Hệ thống sẽ kiểm tra lại khi lưu.' : 'Đang kiểm tra tải…'}
+  </span>;
+  const projected = capacity.currentLoadUnits + capacity.addedLoadUnits;
+  const remaining = capacity.capacityUnits - projected;
+  return <span role="status" className={`mt-1 block text-[11px] font-semibold ${remaining < 0 ? 'text-red-700' : remaining === 0 ? 'text-amber-800' : 'text-emerald-700'}`}>
+    Tải dự kiến sau khi giao: {projected}/{capacity.capacityUnits} · {remaining < 0
+      ? `Vượt tải ${-remaining} đơn vị` : remaining === 0 ? 'Đủ tải' : `Còn ${remaining} đơn vị`}
+  </span>;
+}
 
 export const TaskFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSuccess, initialTask, currentProject }) => {
   const contextId = currentProject?.id ?? initialTask?.projectId ?? initialTask?.project_id;
@@ -199,7 +225,10 @@ export const TaskFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSucces
               )}
             </div>
           )}
-          {selectedAssignee ? <div className="mt-2 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50 px-3 py-2"><span className="text-xs text-blue-800">Đã chọn: <b>{selectedAssignee.fullName}</b>{selectedAssignee.departmentApplicable !== false && <> · {selectedAssignee.departmentName || 'Chưa có phòng ban'}</>}</span><button type="button" onClick={() => setValue('assigneeId', '', { shouldDirty: true })} className="text-[10px] font-semibold text-red-500">Bỏ chọn</button></div> : <p className="mt-2 text-[10px] text-slate-400">Có thể phân công sau khi tạo công việc.</p>}</div></div>
+          {selectedAssignee ? <div className="mt-2 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50 px-3 py-2"><span className="text-xs text-blue-800">Đã chọn: <b>{selectedAssignee.fullName}</b>{selectedAssignee.departmentApplicable !== false && <> · {selectedAssignee.departmentName || 'Chưa có phòng ban'}</>}
+            {workload && <CapacityPreview key={`${assigneeId}-${workload}-${initialTask?.id}`}
+              userId={Number(selectedAssignee.userId)} workload={workload} taskId={initialTask?.id} />}
+          </span><button type="button" onClick={() => setValue('assigneeId', '', { shouldDirty: true })} className="text-[10px] font-semibold text-red-500">Bỏ chọn</button></div> : <p className="mt-2 text-[10px] text-slate-400">Có thể phân công sau khi tạo công việc.</p>}</div></div>
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={requestClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600">Hủy</button><button disabled={isSubmitting || !!loadError} className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50">{isSubmitting && <Loader2 className="h-4 w-4 animate-spin"/>}{initialTask ? 'Lưu thay đổi' : 'Tạo công việc'}</button></div>
       </form>
