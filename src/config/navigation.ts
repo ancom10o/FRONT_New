@@ -28,7 +28,6 @@ export const hrNavigation: NavItem[] = [
   peopleReport,
   { id: 'members', label: 'Nhân sự', description: 'Hồ sơ, tài khoản và phê duyệt', icon: Users },
   { id: 'departments', label: 'Phòng ban', description: 'Cơ cấu và quản lý bộ phận', icon: Building2 },
-  { id: 'permissions', label: 'Phân quyền', description: 'Tài khoản và vai trò nhân sự', icon: ShieldCheck },
   { id: 'messages', label: 'Tin nhắn', description: 'Trao đổi nội bộ và dự án', icon: MessageSquare },
 ];
 export const managerNavigation: NavItem[] = [
