@@ -120,22 +120,31 @@ export const DepartmentManagement: React.FC = () => {
   if (selectedDepartment) {
     const department = selectedDepartment;
     const isHr = String(department.id) === String(departmentAccess?.hrDepartmentId);
-    const canAppoint = departmentAccess && (isAdmin() || (!isHr && departmentAccess.hrHead));
+    const canAppoint = departmentAccess && (isAdmin() || (currentUser.role === 'HR' && departmentAccess.hrHead));
+    const changesOwnOffice = isHr && !isAdmin() && departmentAccess?.hrHead;
     const candidates = selectedUsers.filter(user => user.role === (isHr ? 'HR' : 'MANAGER')
       && !departments.some(d => String(d.manager_id) === String(user.id)));
     const next = candidates.find(user => String(user.id) === candidate);
     const changeHead = async (person?: User) => {
+      if (!canAppoint || isSaving) return;
       const action = person ? (department.manager_id ? 'Thay thế' : 'Bổ nhiệm') : 'Miễn nhiệm';
       if (!await confirmAction({
         title: action + ' trưởng phòng?', subject: department.name, tone: 'amber',
         changes: [['Trưởng phòng', department.managerName || 'Chưa bổ nhiệm', person?.name || 'Chưa bổ nhiệm']],
-        message: isHr ? 'Quyền quản trị nhân sự sẽ chuyển theo chức vụ.' : 'Vai trò hệ thống của các tài khoản vẫn giữ nguyên.',
+        message: changesOwnOffice
+          ? (person
+            ? 'Bạn sẽ mất quyền Trưởng phòng Nhân sự ngay sau khi xác nhận. Người thay thế sẽ nhận quyền này.'
+            : 'Bạn sẽ mất quyền Trưởng phòng Nhân sự ngay sau khi xác nhận. Chỉ Admin có thể bổ nhiệm lại khi vị trí này đang trống.')
+          : isHr ? 'Quyền quản trị nhân sự sẽ chuyển theo chức vụ.' : 'Vai trò hệ thống của các tài khoản vẫn giữ nguyên.',
         action,
       })) return;
       setIsSaving(true);
       setError('');
       try {
         const saved = await departmentApi.changeHead(department.id, person ? String(person.id) : null);
+        if (changesOwnOffice && departmentAccess) {
+          useAuthStore.setState({ departmentAccess: { ...departmentAccess, hrHead: false } });
+        }
         setDepartments(list => list.map(d => d.id === saved.id ? saved : d));
         setSelectedDepartment(current => current?.id === saved.id ? saved : current);
         setCandidate('');
@@ -177,6 +186,7 @@ export const DepartmentManagement: React.FC = () => {
                 </> : <span className="text-slate-500">Chưa bổ nhiệm{canAppoint && !candidates.length && ' · Chưa có ứng viên phù hợp'}</span>}
               </div>
               {canAppoint && <>
+                {candidates.length === 0 && department.manager_id && <span className="text-slate-500">Chưa có ứng viên thay thế phù hợp.</span>}
                 {candidates.length > 0 && <>
                   <select aria-label="Chọn trưởng phòng" value={candidate} disabled={isSaving}
                     onChange={event => setCandidate(event.target.value)}
