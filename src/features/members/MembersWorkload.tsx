@@ -533,14 +533,15 @@ export const MembersWorkload: React.FC = () => {
                   value={form.departmentId} onChange={(event) => changeDepartment(event.target.value)}
                   className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500">
                   <option value="">Không có phòng ban</option>
-                  {visibleDepartments.filter(d => String(d.id) !== hrId || inHr || fullAccountAccess)
+                  {visibleDepartments.filter(d => String(d.id) !== hrId || inHr || fullAccountAccess || editingUser?.role === 'EMPLOYEE')
                     .map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
                 </select>
               </label>}
+              {editingUser?.role === 'EMPLOYEE' && inHr && <p className="col-span-full text-xs text-amber-700">Khi lưu, nhân viên sẽ được cấp quyền HR, gồm quyền phân vai trò và khóa, mở khóa tài khoản nhân viên và quản lý.</p>}
               {editingUser && !adminAccount && canManagePermissions && (editingHead || transferBlock) && <p className="col-span-full text-xs text-amber-700">{editingHead ? 'Cần miễn nhiệm trưởng phòng trước khi điều chuyển.' : transferBlock}</p>}
               {capacityField}
               <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!departmentAccess || editingHead || (!fullAccountAccess && !editingUser) || leavingHr || (inHr && form.systemRole === 'HR')} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500">{(!inHr || form.systemRole === 'EMPLOYEE') && <option value="EMPLOYEE">Nhân viên</option>}{(fullAccountAccess || editingUser) && (!inHr || form.systemRole === 'MANAGER') && <option value="MANAGER">Quản lý</option>}{(inHr || form.systemRole === 'HR') && <option value="HR">Nhân sự (HR)</option>}{isAdmin() && !inHr && !leavingHr && <option value="ADMIN">Admin</option>}</select></label>
-              <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select disabled={editingHead || !fullAccountAccess} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
+              <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select disabled={editingHead || (!fullAccountAccess && (!editingUser || !['EMPLOYEE', 'MANAGER'].includes(editingUser.role)))} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
             </div>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => {
               if (editingUser) setIsFormOpen(false);
