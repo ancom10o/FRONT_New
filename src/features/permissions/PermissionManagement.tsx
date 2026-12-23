@@ -18,7 +18,7 @@ const roles: Array<{ value: Role; label: string; description: string }> = [
   { value: 'EMPLOYEE', label: 'Nhân viên', description: 'Thực hiện và cập nhật công việc được giao' },
 ];
 
-export const PermissionManagement: React.FC = () => {
+export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => void }> = ({ onUserUpdated }) => {
   const { isAdmin, currentUser } = useAuthStore();
   const access = useAuthStore(s => s.departmentAccess);
   const hrHead = access?.hrHead;
@@ -65,22 +65,24 @@ export const PermissionManagement: React.FC = () => {
     if (before === role || !await confirmAction({
       title: 'Đổi vai trò hệ thống?', subject: user.full_name || user.name, tone: 'amber',
       changes: [['Vai trò', displayLabel(before), displayLabel(role)]],
-      message: 'Quyền truy cập của tài khoản sẽ thay đổi.', action: 'Đổi vai trò',
+      message: role === 'ADMIN' && Number(user.departmentId ?? user.department_id)
+        ? 'Tài khoản sẽ rời phòng ban hiện tại khi được cấp quyền Admin.'
+        : 'Quyền truy cập của tài khoản sẽ thay đổi.',
+      action: 'Đổi vai trò',
     })) return;
     setSavingId(user.id);
     setError('');
     setSuccess('');
     try {
-      await userApi.updateUser(user.id, {
+      const saved = await userApi.updateUser(user.id, {
         fullName: user.full_name || user.name,
         email: user.email,
-        departmentId: Number(user.departmentId ?? user.department_id) || undefined,
+        departmentId: role === 'ADMIN' ? null : undefined,
         systemRole: role,
         status: user.status,
       });
-      setUsers((current) => current.map((item) => item.id === user.id
-        ? { ...item, system_role: role, role }
-        : item));
+      setUsers(current => current.map(item => item.id === user.id ? saved : item));
+      onUserUpdated?.(saved);
       setSuccess(`Đã cập nhật quyền cho ${user.full_name || user.name}.`);
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'Không thể cập nhật quyền');
@@ -130,7 +132,7 @@ export const PermissionManagement: React.FC = () => {
                 <div key={user.id} {...rowAction(`Xem hồ sơ ${user.name}`, () => setSelectedUser(user))} className="cursor-pointer focus-visible:outline-blue-500 p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <UserAvatar id={user.id} name={user.full_name || user.name} className="w-10 h-10 bg-blue-100 text-blue-700"/>
-                    <div className="min-w-0"><div className="text-sm font-bold text-slate-800 truncate">{user.full_name || user.name}{isCurrentAccount && <span className="ml-2 text-[10px] text-blue-600">(Tài khoản hiện tại)</span>}</div><div className="text-[11px] text-slate-400 truncate">{user.email} • {department?.name || 'Chưa có phòng ban'}</div></div>
+                    <div className="min-w-0"><div className="text-sm font-bold text-slate-800 truncate">{user.full_name || user.name}{isCurrentAccount && <span className="ml-2 text-[10px] text-blue-600">(Tài khoản hiện tại)</span>}</div><div className="text-[11px] text-slate-400 truncate">{user.email}{currentRole !== 'ADMIN' && <> • {department?.name || 'Chưa có phòng ban'}</>}</div></div>
                   </div>
                   <select
                     aria-label={`Vai trò của ${user.full_name || user.name}`}

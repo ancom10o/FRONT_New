@@ -8,6 +8,7 @@ export interface ProjectMember {
   email: string;
   departmentId?: number;
   departmentName?: string;
+  departmentApplicable?: boolean;
   projectRole: string;
   joinedAt?: string;
 }

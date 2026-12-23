@@ -36,7 +36,7 @@ export const HROverview: React.FC = () => {
 
   const activeUsers = useMemo(() => users.filter(user => user.status === 'ACTIVE'), [users]);
   const inactiveUsers = users.filter(user => user.status === 'INACTIVE');
-  const unassignedUsers = activeUsers.filter(user => !Number(user.departmentId ?? user.department_id));
+  const unassignedUsers = activeUsers.filter(user => user.role !== 'ADMIN' && !Number(user.departmentId ?? user.department_id));
   const managers = activeUsers.filter(user => user.role === 'MANAGER');
   const departmentRows = useMemo(() => departments.map(department => {
     const members = activeUsers.filter(user => String(user.departmentId ?? user.department_id) === String(department.id));

@@ -194,6 +194,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
         {detailTab === 'profile' && (() => {
           const profile = selectedEmployeeProfile?.profile;
           const department = departments.find((item) => String(item.id) === String(selectedUser.departmentId ?? selectedUser.department_id));
+          const showDepartment = selectedUser.role !== 'ADMIN';
           const info = [
 
             ['Ngày sinh', profile?.dateOfBirth || 'Chưa có dữ liệu'],
@@ -202,7 +203,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
             ['Email công ty', selectedUser.email],
             ['Địa chỉ', profile?.address || 'Chưa có dữ liệu'],
             ['CCCD/CMND', profile?.cccd || 'Chưa có dữ liệu'],
-            ['Phòng ban', department?.name || 'Chưa phân phòng ban'],
+            ...(showDepartment ? [['Phòng ban', department?.name || 'Chưa phân phòng ban']] : []),
             ['Vai trò hệ thống', displayLabel(selectedUser.system_role || selectedUser.role)],
             ['Ngày bắt đầu làm việc', selectedEmployeeProfile?.userCreatedAt ? formatDate(selectedEmployeeProfile.userCreatedAt) : 'Chưa có dữ liệu'],
 
@@ -219,7 +220,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
             <section className="mt-5">
               <div className="mb-4 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 p-4">
                 <UserAvatar id={selectedUser.id} name={selectedUser.full_name || selectedUser.name} src={selectedEmployeeProfile?.profile?.avatarUrl} className="h-14 w-14 bg-white text-2xl text-blue-700 shadow-sm"/>
-                <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{department?.name || 'Chưa phân phòng ban'} · {displayLabel(selectedUser.system_role || selectedUser.role)}</p></div>
+                <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{showDepartment && <>{department?.name || 'Chưa phân phòng ban'} · </>}{displayLabel(selectedUser.system_role || selectedUser.role)}</p></div>
               </div>
               <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
                 {canReviewProfiles && <>

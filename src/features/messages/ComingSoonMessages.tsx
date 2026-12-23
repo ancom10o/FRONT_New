@@ -11,7 +11,7 @@ import { projectMemberApi } from '../../services/api/project-member.api';
 import { useAuthStore } from '../../store/auth.store';
 import { Project, User } from '../../types';
 
-type Member = { userId: number; fullName: string; email?: string; departmentName?: string };
+type Member = { userId: number; fullName: string; email?: string; departmentName?: string; departmentApplicable?: boolean };
 
 const mentionSuffix = /(?:^|\s)@([\p{L}\p{M}\d_.-]+(?: +[\p{L}\p{M}\d_.-]+)*|)$/u;
 const foldMention = (name: string) => name.toLowerCase().normalize('NFD')
@@ -44,11 +44,11 @@ export const ComingSoonMessages: React.FC = () => {
     const names = new Map<string, string>();
     for (const user of [me, ...users]) {
       const name = (user.departmentName || user.department_name)?.trim();
-      if (name) names.set(String(user.id), name);
+      if (user.role !== 'ADMIN') names.set(String(user.id), name || 'Chưa có phòng ban');
     }
     for (const member of members) {
       const name = member.departmentName?.trim();
-      if (name) names.set(String(member.userId), name);
+      if (member.departmentApplicable !== false) names.set(String(member.userId), name || 'Chưa có phòng ban');
     }
     return names;
   }, [me, users, members]);
@@ -79,7 +79,7 @@ export const ComingSoonMessages: React.FC = () => {
   useEffect(() => {
     load();
     const departmentId = Number(me.departmentId || me.department_id);
-    if (departmentId) chatApi.openDepartment(departmentId).then(load).catch((e) => setError(e instanceof Error ? e.message : 'Không thể mở phòng chat phòng ban.'));
+    if (me.role !== 'ADMIN' && departmentId) chatApi.openDepartment(departmentId).then(load).catch((e) => setError(e instanceof Error ? e.message : 'Không thể mở phòng chat phòng ban.'));
     userApi.getUsers().then(setUsers).catch(() => undefined);
     projectApi.getProjects().then(setProjects).catch(() => undefined);
     const timer = window.setInterval(load, 20000);
@@ -141,7 +141,7 @@ export const ComingSoonMessages: React.FC = () => {
     let active = true;
     if (selected.type === 'PROJECT' && selected.projectId) {
       projectMemberApi.getMembers(selected.projectId)
-        .then((xs) => { if (active) setMembers(xs.map((x) => ({ userId: x.userId, fullName: x.fullName, email: x.email, departmentName: x.departmentName }))); })
+        .then((xs) => { if (active) setMembers(xs.map((x) => ({ userId: x.userId, fullName: x.fullName, email: x.email, departmentName: x.departmentName, departmentApplicable: x.departmentApplicable }))); })
         .catch(() => { if (active) setMembers([]); });
     } else if (selected.type === 'DEPARTMENT' && selected.departmentId) {
       setMembers(users.filter((user) => Number(user.departmentId || user.department_id) === selected.departmentId && user.status === 'ACTIVE').map((user) => ({ userId: Number(user.id), fullName: user.full_name || user.name, email: user.email, departmentName: user.departmentName || user.department_name })));
@@ -233,7 +233,7 @@ export const ComingSoonMessages: React.FC = () => {
   return <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
     <div className="grid min-h-0 flex-1 grid-rows-1 lg:grid-cols-[310px_minmax(0,1fr)]">
       <aside aria-label="Danh sách hội thoại" className={`min-h-0 min-w-0 flex-col border-r border-slate-100 bg-slate-50/70 p-4 lg:flex ${showConversationOnMobile ? 'hidden' : 'flex'}`}>
-        <div className="grid grid-cols-[1fr_1.35fr_1fr_1fr] gap-1 rounded-xl bg-slate-200 p-1">{([['ALL', 'Tất cả'], ['DEPARTMENT', 'Phòng ban'], ['PROJECT', 'Dự án'], ['DIRECT', 'Riêng']] as const).map(([id, label]) => <button key={id} onClick={() => setFilter(id)} className={`rounded-lg whitespace-nowrap px-1 py-2 text-[11px] sm:text-xs font-semibold ${filter === id ? 'bg-white text-blue-700' : 'text-slate-500'}`}>{label}</button>)}</div>
+        <div className={`grid gap-1 rounded-xl bg-slate-200 p-1 ${me.role === 'ADMIN' ? 'grid-cols-3' : 'grid-cols-[1fr_1.35fr_1fr_1fr]'}`}>{([['ALL', 'Tất cả'], ['DEPARTMENT', 'Phòng ban'], ['PROJECT', 'Dự án'], ['DIRECT', 'Riêng']] as const).filter(([id]) => id !== 'DEPARTMENT' || me.role !== 'ADMIN').map(([id, label]) => <button key={id} onClick={() => setFilter(id)} className={`rounded-lg whitespace-nowrap px-1 py-2 text-[11px] sm:text-xs font-semibold ${filter === id ? 'bg-white text-blue-700' : 'text-slate-500'}`}>{label}</button>)}</div>
         <div className="relative mt-3"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm người hoặc dự án..." className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 text-sm"/>
           {term && <div className="absolute z-20 mt-1 max-h-[min(16rem,32dvh)] w-full overflow-y-auto overscroll-contain rounded-xl border bg-white p-1 shadow-xl"><p className="px-2 pt-1 text-xs text-slate-400">NGƯỜI DÙNG</p>{foundUsers.map((u) => <button className="flex w-full gap-2 p-2 text-left text-sm hover:bg-blue-50" key={u.id} onClick={() => void direct(u)}><UserAvatar id={u.id} name={u.full_name || u.name} className="h-7 w-7 bg-blue-100 text-blue-600"/>{u.full_name || u.name}</button>)}<p className="px-2 pt-1 text-xs text-slate-400">DỰ ÁN</p>{foundProjects.map((p) => <button className="flex w-full gap-2 p-2 text-left text-sm hover:bg-blue-50" key={p.id} onClick={() => void group(p)}><FolderKanban className="h-4 w-4 text-blue-600"/>{p.name}</button>)}</div>}
         </div>
@@ -246,12 +246,12 @@ export const ComingSoonMessages: React.FC = () => {
         <div className={`relative grid min-h-0 flex-1 ${assistant ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : details ? 'lg:grid-cols-[minmax(0,1fr)_280px]' : ''}`}><div className="flex min-h-0 min-w-0 flex-col">
           <div ref={messageListRef} onScroll={(event) => { const list = event.currentTarget; followLatestRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80; }} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50/40 p-5">{error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}{messages.map((m) => { const mentionedIds = new Set(m.mentionedUserIds.map(String)); const mentionNames = members.filter((member) => mentionedIds.has(String(member.userId))).map((member) => member.fullName); return <div id={`chat-message-${m.id}`} key={m.id} className={`flex items-start gap-2 ${String(m.senderId) === String(me.id) ? 'justify-end' : 'justify-start'}`}><UserAvatar id={m.senderId} name={m.senderName} src={m.senderAvatarUrl} className="h-8 w-8 bg-blue-100 text-xs text-blue-700"/><div className={`min-w-0 max-w-[75%] rounded-2xl px-3 py-2 text-sm ${String(m.senderId) === String(me.id) ? 'bg-blue-600 text-white' : 'bg-white shadow-sm'}`}><span className="mb-0.5 flex flex-wrap items-baseline gap-x-1.5 break-words">
               <b className="text-xs">{m.senderName}</b>
-              <span className={String(m.senderId) === String(me.id) ? 'text-[11px] text-blue-100' : 'text-[11px] text-slate-500'}>
-                · {senderDepartments.get(String(m.senderId)) || 'Chưa có phòng ban'}
-              </span>
+              {senderDepartments.has(String(m.senderId)) && <span className={String(m.senderId) === String(me.id) ? 'text-[11px] text-blue-100' : 'text-[11px] text-slate-500'}>
+                · {senderDepartments.get(String(m.senderId))}
+              </span>}
             </span><p className="break-words whitespace-pre-wrap leading-[1.5]">{renderMentionedContent(m.content, mentionNames, m.mentionedUserIds.length > 0)}</p>{m.attachments.map((a) => <a key={a.id} href={`/api/attachments/download/${a.id}`} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1 underline"><FileText className="h-3 w-3"/>{a.fileName}</a>)}<time className="mt-1 block text-[11px] opacity-[.85]">{formatDateTime(m.createdAt)}</time></div></div>; })}</div>
           <footer className="relative border-t p-4">
-            {mentionQuery !== null && (showAllMention || mentionCandidates.length > 0) && <div className="absolute bottom-full left-4 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"><p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Nhắc trong nhóm</p>{showAllMention && <button onMouseDown={(e) => e.preventDefault()} onClick={() => applyMention('all', members.filter((m) => String(m.userId) !== String(me.id)).map((m) => m.userId))} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-blue-50"><span className="grid h-7 w-7 place-items-center rounded-full bg-blue-100 font-bold text-blue-600">@</span><span><b>@all</b><small className="block text-xs text-slate-400">Nhắc toàn bộ thành viên</small></span></button>}{mentionCandidates.map((m) => <button key={m.userId} onMouseDown={(e) => e.preventDefault()} onClick={() => applyMention(m.fullName, [m.userId])} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-blue-50"><UserAvatar id={m.userId} name={m.fullName} className="h-7 w-7 bg-slate-100 text-slate-600"/><span><b>{m.fullName}</b><small className="block text-xs text-slate-500">{m.departmentName?.trim() || 'Chưa có phòng ban'}</small></span></button>)}</div>}
+            {mentionQuery !== null && (showAllMention || mentionCandidates.length > 0) && <div className="absolute bottom-full left-4 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"><p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Nhắc trong nhóm</p>{showAllMention && <button onMouseDown={(e) => e.preventDefault()} onClick={() => applyMention('all', members.filter((m) => String(m.userId) !== String(me.id)).map((m) => m.userId))} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-blue-50"><span className="grid h-7 w-7 place-items-center rounded-full bg-blue-100 font-bold text-blue-600">@</span><span><b>@all</b><small className="block text-xs text-slate-400">Nhắc toàn bộ thành viên</small></span></button>}{mentionCandidates.map((m) => <button key={m.userId} onMouseDown={(e) => e.preventDefault()} onClick={() => applyMention(m.fullName, [m.userId])} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-blue-50"><UserAvatar id={m.userId} name={m.fullName} className="h-7 w-7 bg-slate-100 text-slate-600"/><span><b>{m.fullName}</b>{m.departmentApplicable !== false && <small className="block text-xs text-slate-500">{m.departmentName?.trim() || 'Chưa có phòng ban'}</small>}</span></button>)}</div>}
             <div className="flex gap-2"><input ref={fileRef} type="file" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); e.currentTarget.value = ''; }}/><button onClick={() => fileRef.current?.click()} className="rounded-xl border px-2 text-slate-500"><Paperclip className="h-4 w-4"/></button><input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void send(); } }} placeholder={selected.type !== 'DIRECT' ? 'Nhập tin nhắn... Gõ @ để nhắc người' : 'Nhập tin nhắn...'} className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"/><button onClick={() => void send()} className="rounded-xl bg-blue-600 px-3 text-white"><Send className="h-4 w-4"/></button></div>
           </footer>
         </div>{assistant && <ChatAssistant key={selected.id} id={selected.id} messages={messages} unread={unread} close={() => setAssistant(false)} jump={id => {

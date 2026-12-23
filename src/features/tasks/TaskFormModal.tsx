@@ -91,13 +91,13 @@ export const TaskFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSucces
     setAssigneeSearch('');
     setDepartmentFilter('ALL');
   }, [isOpen, projectId]);
-  const availableDepartments = useMemo(() => Array.from(new Map(members.map((member) => [
+  const availableDepartments = useMemo(() => Array.from(new Map(members.filter(member => member.departmentApplicable !== false).map((member) => [
     String(member.departmentId ?? ''), member.departmentName || 'Chưa có phòng ban',
   ]))), [members]);
   const matchingMembers = useMemo(() => {
     const term = assigneeSearch.trim().toLocaleLowerCase('vi');
     return members.filter((member) =>
-      (departmentFilter === 'ALL' || String(member.departmentId ?? '') === departmentFilter)
+      (departmentFilter === 'ALL' || (member.departmentApplicable !== false && String(member.departmentId ?? '') === departmentFilter))
       && (!term || `${member.fullName} ${member.email} ${member.departmentName || ''}`.toLocaleLowerCase('vi').includes(term)),
     );
   }, [assigneeSearch, departmentFilter, members]);
@@ -186,7 +186,7 @@ export const TaskFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSucces
                           <UserAvatar id={member.userId} name={member.fullName} className="h-7 w-7 bg-blue-100 text-xs text-blue-700"/>
                           <span className="min-w-0">
                             <b className="block truncate text-xs text-slate-700">{member.fullName}</b>
-                            <span className="block truncate text-[10px] text-slate-400">{member.departmentName || 'Chưa có phòng ban'} · {member.email}</span>
+                            <span className="block truncate text-[10px] text-slate-400">{member.departmentApplicable !== false && <>{member.departmentName || 'Chưa có phòng ban'} · </>}{member.email}</span>
                           </span>
                         </span>
                         <span className="text-[10px] font-semibold text-blue-600">Chọn</span>
@@ -199,7 +199,7 @@ export const TaskFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSucces
               )}
             </div>
           )}
-          {selectedAssignee ? <div className="mt-2 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50 px-3 py-2"><span className="text-xs text-blue-800">Đã chọn: <b>{selectedAssignee.fullName}</b> · {selectedAssignee.departmentName || 'Chưa có phòng ban'}</span><button type="button" onClick={() => setValue('assigneeId', '', { shouldDirty: true })} className="text-[10px] font-semibold text-red-500">Bỏ chọn</button></div> : <p className="mt-2 text-[10px] text-slate-400">Có thể phân công sau khi tạo công việc.</p>}</div></div>
+          {selectedAssignee ? <div className="mt-2 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50 px-3 py-2"><span className="text-xs text-blue-800">Đã chọn: <b>{selectedAssignee.fullName}</b>{selectedAssignee.departmentApplicable !== false && <> · {selectedAssignee.departmentName || 'Chưa có phòng ban'}</>}</span><button type="button" onClick={() => setValue('assigneeId', '', { shouldDirty: true })} className="text-[10px] font-semibold text-red-500">Bỏ chọn</button></div> : <p className="mt-2 text-[10px] text-slate-400">Có thể phân công sau khi tạo công việc.</p>}</div></div>
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={requestClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600">Hủy</button><button disabled={isSubmitting || !!loadError} className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50">{isSubmitting && <Loader2 className="h-4 w-4 animate-spin"/>}{initialTask ? 'Lưu thay đổi' : 'Tạo công việc'}</button></div>
       </form>
