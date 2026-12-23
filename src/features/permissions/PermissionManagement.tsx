@@ -13,7 +13,7 @@ import { useFilterStore } from '../../store/filter.store';
 
 const roles: Array<{ value: Role; label: string; description: string }> = [
   { value: 'ADMIN', label: 'Quản trị viên', description: 'Toàn quyền quản trị hệ thống' },
-  { value: 'HR', label: 'Nhân sự (HR)', description: 'Quản lý hồ sơ và duyệt yêu cầu. Trưởng phòng nhân sự được quản lý phòng ban và phân quyền ngoài Admin.' },
+  { value: 'HR', label: 'Nhân sự (HR)', description: 'Quản lý hồ sơ và duyệt yêu cầu. HR được chuyển phòng ban và đổi vai trò giữa Nhân viên và Quản lý.' },
   { value: 'MANAGER', label: 'Quản lý', description: 'Quản lý dự án, công việc và nhân sự; vai trò phụ trách được gán riêng theo từng dự án' },
   { value: 'EMPLOYEE', label: 'Nhân viên', description: 'Thực hiện và cập nhật công việc được giao' },
 ];
@@ -21,8 +21,7 @@ const roles: Array<{ value: Role; label: string; description: string }> = [
 export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => void }> = ({ onUserUpdated }) => {
   const { isAdmin, currentUser } = useAuthStore();
   const access = useAuthStore(s => s.departmentAccess);
-  const hrHead = access?.hrHead;
-  const canManageRoles = isAdmin() || (currentUser.role === 'HR' && hrHead);
+  const canManageRoles = isAdmin() || currentUser.role === 'HR';
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -137,7 +136,7 @@ export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => vo
                   <select
                     aria-label={`Vai trò của ${user.full_name || user.name}`}
                     value={currentRole}
-                    disabled={!access || availableRoles.length === 1 || savingId !== null || loading || isCurrentAccount || isLockedAdmin || String(department?.manager_id) === String(user.id)}
+                    disabled={!access || (currentUser.role === 'HR' && !access.hrHead && (inHr || currentRole === 'HR')) || availableRoles.length === 1 || savingId !== null || loading || isCurrentAccount || isLockedAdmin || String(department?.manager_id) === String(user.id)}
                     onChange={(event) => updateRole(user, event.target.value as Role)}
                     className="md:w-52 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs disabled:opacity-60"
                     title={String(department?.manager_id) === String(user.id) ? 'Cần miễn nhiệm trước khi đổi vai trò' : isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : isLockedAdmin ? 'Chỉ quản trị viên mới có thể thay đổi vai trò quản trị viên' : undefined}

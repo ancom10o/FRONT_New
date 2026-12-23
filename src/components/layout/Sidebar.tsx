@@ -6,12 +6,12 @@ import { adminMessageNavigation, adminPeopleNavigation, adminProjectNavigation, 
 import { chatApi } from '../../services/api/chat.api';
 
 export const Sidebar: React.FC<{ collapsed: boolean; mobileOpen: boolean; onMobileClose: () => void; onToggle: () => void }> = ({ collapsed, mobileOpen, onMobileClose, onToggle }) => {
-  const { adminArea, setAdminArea, activeTab, setActiveTab, currentUser, departmentAccess } = useAuthStore();
+  const { adminArea, setAdminArea, activeTab, setActiveTab, currentUser } = useAuthStore();
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   useEffect(() => { const check = () => chatApi.list().then((items) => setHasUnreadMessages(items.some((item) => item.unreadCount > 0))).catch(() => undefined); check(); const timer = window.setInterval(check, 20000); return () => window.clearInterval(timer); }, []);
   const items = currentUser.role === 'ADMIN'
     ? adminArea === 'PROJECTS' ? adminProjectNavigation : adminArea === 'PEOPLE' ? adminPeopleNavigation : adminMessageNavigation
-    : currentUser.role === 'HR' ? hrNavigation.filter(item => item.id !== 'permissions' || departmentAccess?.hrHead) : currentUser.role === 'MANAGER' ? managerNavigation : employeeNavigation;
+    : currentUser.role === 'HR' ? hrNavigation : currentUser.role === 'MANAGER' ? managerNavigation : employeeNavigation;
   const compact = collapsed && !mobileOpen;
   useEffect(() => {
     if (!mobileOpen) return;

@@ -15,8 +15,8 @@ type DepartmentForm = { name: string; description: string };
 const emptyForm: DepartmentForm = { name: '', description: '' };
 
 export const DepartmentManagement: React.FC = () => {
-  const { isAdmin, departmentAccess } = useAuthStore();
-  const canManageDepartments = isAdmin() || !!departmentAccess?.hrHead;
+  const { isAdmin, departmentAccess, currentUser } = useAuthStore();
+  const canManageDepartments = isAdmin() || currentUser.role === 'HR';
   const [candidate, setCandidate] = useState('');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -235,7 +235,7 @@ export const DepartmentManagement: React.FC = () => {
       <div className="shrink-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-sm font-bold text-slate-800">Phòng ban</h2></div>
-          {canManageDepartments && <button onClick={openCreate} className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"><Plus className="w-4 h-4" />Thêm phòng ban</button>}
+          {(isAdmin() || departmentAccess?.hrHead) && <button onClick={openCreate} className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"><Plus className="w-4 h-4" />Thêm phòng ban</button>}
         </div>
         <label className="relative mt-4 block max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm phòng ban..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400" /></label>
       </div>
