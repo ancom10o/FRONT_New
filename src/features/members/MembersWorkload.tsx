@@ -73,7 +73,8 @@ export const MembersWorkload: React.FC = () => {
   const { memberFilters, departmentAccess, canManageStaff, isAdmin, currentUser, notificationTarget, setNotificationTarget } = useAuthStore();
   const canReviewProfiles = isAdmin() || currentUser.role === 'HR';
   const canManageAccounts = canManageStaff() && currentUser.role !== 'MANAGER';
-  const canManagePermissions = isAdmin() || (currentUser.role === 'HR' && !!departmentAccess?.hrHead);
+  const isHrHead = currentUser.role === 'HR' && !!departmentAccess?.hrHead;
+  const canManagePermissions = isAdmin() || isHrHead;
   const [activeSection, setActiveSection] = useState<'staff' | 'create' | 'performance' | 'permissions' | 'approvals'>('staff');
   useEffect(() => {
     if (!notificationTarget?.profileRequestId) return;
@@ -94,6 +95,7 @@ export const MembersWorkload: React.FC = () => {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form, setForm] = useState(emptyForm);
   const adminAccount = form.systemRole === 'ADMIN' || editingUser?.role === 'ADMIN';
+  const canEditCapacity = isHrHead && !adminAccount;
   const targetDepartment = adminAccount ? '' : form.departmentId;
   const editingHead = !!editingUser && departments.some(d => String(d.manager_id) === String(editingUser.id));
   const hrId = String(departmentAccess?.hrDepartmentId);
@@ -216,7 +218,7 @@ export const MembersWorkload: React.FC = () => {
       if (editingUser) {
         const changes: Change[] = [];
         const capacity = Number(form.capacityUnits);
-        const capacityChanged = isAdmin() && editingUser.capacityUnits != null && capacity !== editingUser.capacityUnits;
+        const capacityChanged = canEditCapacity && editingUser.capacityUnits != null && capacity !== editingUser.capacityUnits;
         if (capacityChanged) {
           if (!Number.isInteger(capacity) || capacity < 1 || capacity > 2147483647) {
             throw new Error('Giới hạn tải phải là số nguyên dương hợp lệ.');
@@ -481,7 +483,7 @@ export const MembersWorkload: React.FC = () => {
                 </select>
               </label>}
               {editingUser && !adminAccount && canManagePermissions && (editingHead || transferBlock) && <p className="col-span-full text-xs text-amber-700">{editingHead ? 'Cần miễn nhiệm trưởng phòng trước khi điều chuyển.' : transferBlock}</p>}
-              {editingUser && isAdmin() && <label className="text-xs text-slate-500">Giới hạn tải (đơn vị)
+              {editingUser && canEditCapacity && <label className="text-xs text-slate-500">Giới hạn tải (đơn vị)
                 <input type="number" min={1} max={2147483647} step={1} required disabled={editingUser.capacityUnits == null || staffSaving}
                   value={form.capacityUnits} onChange={event => setForm({ ...form, capacityUnits: event.target.value })}
                   className="mt-1 w-full rounded-xl border px-3 py-2 text-slate-800 disabled:bg-slate-100" />
