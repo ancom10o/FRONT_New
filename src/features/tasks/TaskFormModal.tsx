@@ -24,17 +24,30 @@ function CapacityPreview({ userId, workload, taskId }: {
   workload: NonNullable<TaskFormData['workload']>;
   taskId?: Task['id'];
 }) {
+  const placeholder = React.useRef<HTMLSpanElement>(null);
   const [capacity, setCapacity] = useState<AssigneeCapacity | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    taskApi.checkAssigneeCapacity(userId, workload, taskId)
+    const load = () => taskApi.checkAssigneeCapacity(userId, workload, taskId)
       .then(result => { if (active) setCapacity(result); })
       .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
+    // Fetch visible rows and the next few rows as the user scrolls.
+    const node = placeholder.current;
+    const list = node?.closest('[role="group"]');
+    let observer: IntersectionObserver | undefined;
+    if (node && list && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(entries => {
+        if (!active || !entries.some(entry => entry.isIntersecting)) return;
+        observer?.disconnect();
+        void load();
+      }, { root: list, rootMargin: '140px 0px' });
+      observer.observe(node);
+    } else void load();
+    return () => { active = false; observer?.disconnect(); };
   }, [userId, workload, taskId]);
 
-  if (!capacity) return <span role="status" className="mt-1 block text-[11px] text-slate-600">
+  if (!capacity) return <span ref={placeholder} role="status" className="mt-1 block text-[11px] text-slate-600">
     {failed ? 'Chưa lấy được tải dự kiến. Hệ thống sẽ kiểm tra lại khi lưu.' : 'Đang kiểm tra tải…'}
   </span>;
   const projected = capacity.currentLoadUnits + capacity.addedLoadUnits;
@@ -213,6 +226,8 @@ export const TaskFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmitSucces
                           <span className="min-w-0">
                             <b className="block truncate text-xs text-slate-700">{member.fullName}</b>
                             <span className="block truncate text-[10px] text-slate-400">{member.departmentApplicable !== false && <>{member.departmentName || 'Chưa có phòng ban'} · </>}{member.email}</span>
+                            {workload && <CapacityPreview key={`${member.userId}-${workload}-${initialTask?.id}`}
+                              userId={Number(member.userId)} workload={workload} taskId={initialTask?.id} />}
                           </span>
                         </span>
                         <span className="text-[10px] font-semibold text-blue-600">Chọn</span>
