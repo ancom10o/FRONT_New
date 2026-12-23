@@ -9,6 +9,7 @@ import {
 import { Project, Task, TaskStatus } from '../../types';
 import { ProjectMember } from '../../services/api/project-member.api';
 import { ActivityLog } from '../../services/api/activity-log.api';
+import { isVisibleActivity } from '../tasks/activityVisibility';
 
 interface Props {
   project: Project;
@@ -88,7 +89,7 @@ export const ProjectOverview: React.FC<Props> = (props) => {
   const progress = completionPercent(counts.DONE, tasks.length, counts.CANCELLED);
   const overdue = tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && !!task.deadline && String(task.deadline).slice(0, 10) < today).sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
   const upcoming = tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED' && !!task.deadline && String(task.deadline).slice(0, 10) >= today && dayDifference(task.deadline, today) <= 7).sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
-  const activity = projectActivity.filter(item => !/^(TASK_)?FOLLOWER_(ADDED|REMOVED)$/.test(item.action)).slice(0, 6);
+  const activity = projectActivity.filter(isVisibleActivity).slice(0, 6);
   const leader = members.find((member) => Number(member.userId) === Number(project.leader_id ?? project.pmId));
   const projectManagers = members.filter((member) => member.projectRole === 'PROJECT_MANAGER' && Number(member.userId) !== Number(project.leader_id ?? project.pmId));
   const ordinaryMembers = members.filter((member) => member.projectRole !== 'PROJECT_MANAGER' && Number(member.userId) !== Number(project.leader_id ?? project.pmId));

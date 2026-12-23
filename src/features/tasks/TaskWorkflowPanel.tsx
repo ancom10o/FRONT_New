@@ -12,6 +12,7 @@ import { taskApi } from '../../services/api/task.api';
 import { taskCommentApi, TaskComment } from '../../services/api/task-comment.api';
 import { attachmentApi, TaskAttachment } from '../../services/api/attachment.api';
 import { activityLogApi, ActivityLog } from '../../services/api/activity-log.api';
+import { isVisibleActivity } from './activityVisibility';
 
 interface Props { taskId: number | string; taskData?: Task; onChanged?: () => void | Promise<void>; }
 
@@ -44,7 +45,7 @@ export const TaskWorkflowPanel: React.FC<Props> = ({ taskId, taskData, onChanged
       if (request !== latestLoad.current) return;
       setComments(commentsData);
       setAttachments(attachmentsData);
-      setActivities(activitiesData.filter(item => !/^(TASK_)?FOLLOWER_(ADDED|REMOVED)$/.test(item.action)));
+      setActivities(activitiesData.filter(isVisibleActivity));
       setTask(currentTask);
     } catch (exception) { if (request === latestLoad.current) setError(exception instanceof Error ? exception.message : 'Không tải được dữ liệu công việc.'); }
   };
