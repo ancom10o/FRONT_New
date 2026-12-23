@@ -109,6 +109,7 @@ export const MembersWorkload: React.FC = () => {
   const editingHead = !!editingUser && departments.some(d => String(d.manager_id) === String(editingUser.id));
   const hrId = String(departmentAccess?.hrDepartmentId);
   const inHr = targetDepartment === hrId;
+  const transferOnly = !fullAccountAccess && editingUser?.role === 'HR';
   const leavingHr = editingUser?.role === 'HR' && !inHr;
   const [pausedProjects, setPausedProjects] = useState<{ projectId: number; projectName: string }[]>([]);
   const [transferBlock, setTransferBlock] = useState('');
@@ -499,7 +500,7 @@ export const MembersWorkload: React.FC = () => {
                       <div className="flex justify-end gap-1">
                         <button type="button" title="Xem chi tiết" aria-label={`Xem ${user.full_name || user.name}`} onClick={() => { setSelectedUser(user); }} className="rounded-lg p-1.5 hover:bg-blue-50"><Eye className="h-3.5 w-3.5 text-blue-600" /></button>
                         {canManageAccounts && (isAdmin() || (isHrHead && user.role !== 'ADMIN') ||
-                          (currentUser.role === 'HR' && ['EMPLOYEE', 'MANAGER'].includes(user.role) &&
+                          (currentUser.role === 'HR' && ['EMPLOYEE', 'MANAGER', 'HR'].includes(user.role) && String(user.id) !== String(currentUser.id) &&
                             !departments.some(d => String(d.manager_id) === String(user.id)))) && <>
                           <button type="button" title="Sửa nhân sự" aria-label={`Sửa ${user.full_name || user.name}`} onClick={() => openEdit(user)} className="rounded-lg p-1.5 hover:bg-blue-50"><Edit2 className="h-3.5 w-3.5 text-blue-600" /></button>
                         </>}
@@ -525,8 +526,8 @@ export const MembersWorkload: React.FC = () => {
             <h3 className="text-sm font-bold text-slate-800">{editingUser ? 'Cập nhật nhân sự' : 'Thêm nhân sự mới'}</h3>
             {staffError && <p role="alert" className="text-xs text-red-700">{staffError}</p>}
             <div className="popup-body grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="text-xs text-slate-500">Họ tên<input required value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
-              <label className="text-xs text-slate-500">Email<input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
+              <label className="text-xs text-slate-500">Họ tên<input readOnly={transferOnly} required value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
+              <label className="text-xs text-slate-500">Email<input readOnly={transferOnly} required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>
               {!editingUser && <label className="text-xs text-slate-500">Mật khẩu<input required minLength={6} type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl text-slate-800" /></label>}
               {!adminAccount && <label className="text-xs text-slate-500">Phòng ban
                 <select disabled={!departmentAccess || editingHead || (!!editingUser && (!canManagePermissions || !!transferBlock))}
@@ -537,10 +538,11 @@ export const MembersWorkload: React.FC = () => {
                     .map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
                 </select>
               </label>}
+              {transferOnly && <p className="col-span-full text-xs text-amber-700">Chọn phòng ban khác hoặc bỏ phân công để chuyển tài khoản HR về Nhân viên.</p>}
               {editingUser?.role === 'EMPLOYEE' && inHr && <p className="col-span-full text-xs text-amber-700">Khi lưu, nhân viên sẽ được cấp quyền HR, gồm quyền phân vai trò và khóa, mở khóa tài khoản nhân viên và quản lý.</p>}
               {editingUser && !adminAccount && canManagePermissions && (editingHead || transferBlock) && <p className="col-span-full text-xs text-amber-700">{editingHead ? 'Cần miễn nhiệm trưởng phòng trước khi điều chuyển.' : transferBlock}</p>}
               {capacityField}
-              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!departmentAccess || editingHead || (!fullAccountAccess && !editingUser) || leavingHr || (inHr && form.systemRole === 'HR')} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500">{(!inHr || form.systemRole === 'EMPLOYEE') && <option value="EMPLOYEE">Nhân viên</option>}{(fullAccountAccess || editingUser) && (!inHr || form.systemRole === 'MANAGER') && <option value="MANAGER">Quản lý</option>}{(inHr || form.systemRole === 'HR') && <option value="HR">Nhân sự (HR)</option>}{isAdmin() && !inHr && !leavingHr && <option value="ADMIN">Admin</option>}</select></label>
+              <label className="text-xs text-slate-500 md:col-span-2">Vai trò hệ thống<select disabled={!departmentAccess || editingHead || (!fullAccountAccess && !editingUser) || leavingHr || (inHr && form.systemRole === 'HR')} value={form.systemRole} onChange={(event) => setForm({ ...form, systemRole: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100 disabled:text-slate-500">{(!inHr || form.systemRole === 'EMPLOYEE') && <option value="EMPLOYEE">Nhân viên</option>}{(fullAccountAccess || editingUser) && (!inHr || form.systemRole === 'MANAGER') && <option value="MANAGER">Quản lý</option>}{(inHr || form.systemRole === 'HR') && <option value="HR">Nhân sự (HR)</option>}{editingUser?.role === 'ADMIN' && <option value="ADMIN">Admin</option>}</select></label>
               <label className="text-xs text-slate-500 md:col-span-2">Trạng thái<select disabled={editingHead || (!fullAccountAccess && (!editingUser || !['EMPLOYEE', 'MANAGER'].includes(editingUser.role)))} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full px-3 py-2 border rounded-xl"><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã ngừng hoạt động</option></select></label>
             </div>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => {

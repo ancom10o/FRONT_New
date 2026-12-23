@@ -61,12 +61,28 @@ export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => vo
   const updateRole = async (user: User, role: Role) => {
     if (savingId !== null) return;
     const before = user.system_role || user.role;
-    if (before === role || !await confirmAction({
+    if (before === role || role === 'ADMIN' || !access) return;
+    const entering = role === 'HR';
+    const leaving = before === 'HR';
+    const frozen: number[] = [];
+    if (entering || leaving) {
+      try {
+        const active = (await userApi.getProjectHistory(user.id)).filter(p => p.participating);
+        const blocked = active.find(p => p.projectStatus !== 'FROZEN');
+        if (blocked) throw new Error('Chưa thể chuyển phòng vì còn tham gia dự án “' + blocked.projectName + '”.');
+        frozen.push(...active.map(p => p.projectId));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Không kiểm tra được dự án.');
+        return;
+      }
+    }
+    if (!await confirmAction({
       title: 'Đổi vai trò hệ thống?', subject: user.full_name || user.name, tone: 'amber',
       changes: [['Vai trò', displayLabel(before), displayLabel(role)]],
-      message: role === 'ADMIN' && Number(user.departmentId ?? user.department_id)
-        ? 'Tài khoản sẽ rời phòng ban hiện tại khi được cấp quyền Admin.'
-        : 'Quyền truy cập của tài khoản sẽ thay đổi.',
+      message: (entering ? 'Nhân viên sẽ chuyển vào phòng Nhân sự và được cấp quyền HR.'
+        : leaving ? 'Tài khoản sẽ mất quyền HR và chưa được xếp phòng ban. Để chọn phòng mới, hãy chuyển phòng trong mục Nhân sự.'
+        : 'Quyền truy cập của tài khoản sẽ thay đổi.')
+        + (frozen.length ? ' Xác nhận giữ tư cách thành viên trong ' + frozen.length + ' dự án tạm dừng.' : ''),
       action: 'Đổi vai trò',
     })) return;
     setSavingId(user.id);
@@ -76,7 +92,8 @@ export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => vo
       const saved = await userApi.updateUser(user.id, {
         fullName: user.full_name || user.name,
         email: user.email,
-        departmentId: role === 'ADMIN' ? null : undefined,
+        departmentId: entering ? Number(access.hrDepartmentId) : leaving ? null : undefined,
+        confirmedFrozenProjectIds: frozen.length ? frozen : undefined,
         systemRole: role,
         status: user.status,
       });
@@ -102,7 +119,7 @@ export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => vo
           <div>
             <h2 className="text-sm font-bold text-slate-800">Quản lý vai trò người dùng</h2>
             {currentUser.role !== 'HR' && (
-              <p className="text-xs text-slate-400 mt-1">Bộ phận nhân sự có thể quản lý vai trò nhân sự nhưng không thể cấp hoặc thay đổi vai trò quản trị viên.</p>
+              <p className="text-xs text-slate-400 mt-1">Hệ thống không cho phép cấp thêm quyền quản trị viên.</p>
             )}
           </div>
         </div>
@@ -124,9 +141,13 @@ export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => vo
               const department = departments.find((item) => String(item.id) === String(user.departmentId ?? user.department_id));
               const isCurrentAccount = String(user.id) === String(currentUser.id);
               const isLockedAdmin = currentUser.role === 'HR' && currentRole === 'ADMIN';
-              const inHr = !!access && String(department?.id) === String(access.hrDepartmentId);
-              const availableRoles = roles.filter(({ value }) => value === currentRole ||
-                (inHr ? value === 'HR' : value !== 'HR' && (isAdmin() || value !== 'ADMIN')));
+              const availableRoles = roles.filter(({ value }) => {
+                if (value === currentRole) return true;
+                if (value === 'ADMIN') return false;
+                if (currentRole === 'HR') return value === 'EMPLOYEE';
+                if (value === 'HR') return currentRole === 'EMPLOYEE';
+                return true;
+              });
               return (
                 <div key={user.id} {...rowAction(`Xem hồ sơ ${user.name}`, () => setSelectedUser(user))} className="cursor-pointer focus-visible:outline-blue-500 p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -136,7 +157,7 @@ export const PermissionManagement: React.FC<{ onUserUpdated?: (user: User) => vo
                   <select
                     aria-label={`Vai trò của ${user.full_name || user.name}`}
                     value={currentRole}
-                    disabled={!access || (currentUser.role === 'HR' && !access.hrHead && (inHr || currentRole === 'HR')) || availableRoles.length === 1 || savingId !== null || loading || isCurrentAccount || isLockedAdmin || String(department?.manager_id) === String(user.id)}
+                    disabled={!access || availableRoles.length === 1 || savingId !== null || loading || isCurrentAccount || isLockedAdmin || String(department?.manager_id) === String(user.id)}
                     onChange={(event) => updateRole(user, event.target.value as Role)}
                     className="md:w-52 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs disabled:opacity-60"
                     title={String(department?.manager_id) === String(user.id) ? 'Cần miễn nhiệm trước khi đổi vai trò' : isCurrentAccount ? 'Không thể tự thay đổi vai trò tài khoản hiện tại' : isLockedAdmin ? 'Chỉ quản trị viên mới có thể thay đổi vai trò quản trị viên' : undefined}

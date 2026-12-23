@@ -126,7 +126,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
     if (!file) return;
     setCvBusy(true); setCvError(''); setProfileError(''); setCvIdentity(null);
     try {
-      const result = await employeeProfileApi.extractCv(file);
+      const result = await employeeProfileApi.extractCv(file, Number(selectedUser.id));
       const existingNotes = (() => { try { return JSON.parse(profileDraft.notes) || {}; } catch { return {}; } })();
       const compact = (value: unknown) => value == null ? '' : String(value);
       setProfileDraft((current) => ({
@@ -223,7 +223,7 @@ export const StaffProfileDialog = ({ selectedUser, departments, onClose }: Props
                 <div><p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Hồ sơ nhân sự</p><h4 className="mt-1 text-lg font-bold text-slate-800">{selectedUser.full_name || selectedUser.name}</h4><p className="text-xs text-slate-500">{showDepartment && <>{department?.name || 'Chưa phân phòng ban'} · </>}{displayLabel(selectedUser.system_role || selectedUser.role)}</p></div>
               </div>
               <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-                {canReviewProfiles && <>
+                {canReviewProfiles && (isAdmin() || (targetRole !== 'ADMIN' && selectedUser.role !== 'ADMIN')) && <>
                   <input ref={cvInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(event) => void importCvToDraft(event.target.files?.[0])} />
                   <button type="button" disabled={cvBusy} onClick={() => cvInputRef.current?.click()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-700 disabled:opacity-50">{cvBusy ? 'Đang số hóa CV…' : 'Số hóa từ CV'}</button>
                 </>}

@@ -60,9 +60,9 @@ export const employeeProfileApi = {
     const response = await apiClient.put<ApiResponse<EmployeeProfile>>(`/employee-profiles/${userId}`, payload);
     return unwrapResponse(response.data);
   },
-  extractCv: async (file: File): Promise<CvExtraction> => {
+  extractCv: async (file: File, targetUserId: number): Promise<CvExtraction> => {
     const text = await extractDocumentText(file);
-    const response = await apiClient.post<ApiResponse<CvExtraction>>('/ai/cv-extract', { text }, {
+    const response = await apiClient.post<ApiResponse<CvExtraction>>('/ai/cv-extract', { text, targetUserId }, {
       timeout: 150000,
     });
     return unwrapResponse(response.data);
